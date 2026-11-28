@@ -514,9 +514,41 @@ void BmpViewerActivity::doSetSleepCover() {
   onEnter();
 }
 
+void BmpViewerActivity::askToSetSleepCover() {
+  // Default on Cancel: a stray second Confirm leaves the cover as it was. Existing strings only; the
+  // title is the button's own label with a question mark, the file name rides as an info line.
+  const std::string title = std::string(tr(STR_SET_SLEEP_COVER)) + "?";
+  const char* const options[2] = {tr(STR_CANCEL), tr(STR_SET_SLEEP_COVER)};
+  setCoverChosen = false;
+  confirmPopup.show(title.c_str(), options, 2, 0, [this](const int idx) { setCoverChosen = idx == 1; });
+  const size_t slash = filePath.find_last_of('/');
+  confirmPopup.setInfoLines({slash == std::string::npos ? filePath : filePath.substr(slash + 1)});
+  requestUpdate();
+}
+
+// The popup is drawn over the picture already in the framebuffer: this screen has no render pass of its
+// own (onEnter paints it), so a render request means the popup moved.
+void BmpViewerActivity::render(RenderLock&&) { confirmPopup.processRender(renderer, mappedInput); }
+
 void BmpViewerActivity::loop() {
   // Keep CPU awake/polling so 1st click works
   Activity::loop();
+
+  // The popup owns input while it is up, and until the press that closed it has fully ended. A close
+  // (Set Cover, Cancel, Back, a tap outside) is acted on here: Set Cover writes the file; anything else
+  // repaints the picture the popup covered. Back with the popup open closes it and does NOT leave.
+  const bool popupWasOpen = confirmPopup.isActive();
+  const bool popupHandled = confirmPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+  if (popupWasOpen && !confirmPopup.isActive()) {
+    if (setCoverChosen) {
+      setCoverChosen = false;
+      doSetSleepCover();  // repaints through onEnter() when done
+    } else {
+      onEnter();
+    }
+    return;
+  }
+  if (popupHandled) return;
 
   auto openSibling = [this](const int delta) {
     if (currentImageIndex < 0) {
@@ -553,7 +585,7 @@ void BmpViewerActivity::loop() {
     // Only a file that decoded: the error screens draw a Back hint alone,
     // and copying an unreadable file over /sleep.bmp lost a working cover
     // (second-pass audit, 2026-09-04).
-    if (imageValid && canSetSleepCover()) doSetSleepCover();
+    if (imageValid && canSetSleepCover()) askToSetSleepCover();
     return;
   }
 

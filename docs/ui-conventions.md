@@ -44,7 +44,7 @@ flips the page as a unit so row order survives.
 | Enumerated pick, 2+ options | `OptionPopup` (in place, both/all options visible) | Sleep screen, clock format, language |
 | Scalar ramp, ≤ ~12 steps | ENUM-via-getter/setter row → popup | Screen margin |
 | Scalar ramp, larger or continuous | Slider activity (with `drawHeader`) | Time to sleep (1–31) |
-| Confirmation (cancel/do-it) | In-place `OptionPopup` over the current screen | Delete book, flash firmware, clear cache |
+| Confirmation (cancel/do-it) | In-place `OptionPopup` over the current screen | Delete book, flash firmware, clear cache, set sleep cover (image viewer; opens on Confirm RELEASE, closes on Back or Cancel, default Cancel) |
 | Alert (single OK) | `OptionPopup` with one option | File Manager message popup |
 
 A **dedicated screen** is justified only by content that a popup cannot carry:
