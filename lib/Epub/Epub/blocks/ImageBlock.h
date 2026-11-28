@@ -28,6 +28,13 @@ class ImageBlock final : public Block {
   // render completes so nothing stays resident between pages.
   static void releaseRenderCache();
 
+  // Draw a 2-bit pixel cache (.pxc, as the JPEG/PNG converters stream it) at x,y through the same code an
+  // EPUB image page uses, including the heap-gated RAM slot (release it with releaseRenderCache()). False
+  // when the file is missing, malformed or not about width x height (within one pixel). Used by the image
+  // viewer so one decode serves the 1-bit frame and every grayscale pass.
+  static bool renderPixelCache(GfxRenderer& renderer, const std::string& cachePath, int x, int y, int width,
+                               int height);
+
   // Lazy extraction hook: the section build only header-probes images for their
   // dimensions; the file at imagePath is extracted out of the book on first
   // render, via this callback (function pointer + context, not std::function —

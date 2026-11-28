@@ -52,7 +52,7 @@ std::unique_ptr<ReaderActivity> ReaderActivity::create(GfxRenderer& renderer, Ma
 
 std::unique_ptr<Activity> ReaderActivity::open(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path,
                                                const bool allowFastInitialRefresh) {
-  if (FsHelpers::hasBmpExtension(path) || FsHelpers::hasPngExtension(path)) {
+  if (FsHelpers::hasImageExtension(path)) {
     auto viewer = makeUniqueNoThrow<BmpViewerActivity>(renderer, mappedInput, std::move(path));
     if (!viewer) {
       LOG_ERR("READER", "OOM: bitmap viewer activity");

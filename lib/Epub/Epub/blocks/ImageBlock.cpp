@@ -308,6 +308,11 @@ void ImageBlock::clearRenderFailures() { failedImageCount = 0; }
 
 void ImageBlock::releaseRenderCache() { releasePxcSlot(); }
 
+bool ImageBlock::renderPixelCache(GfxRenderer& renderer, const std::string& cachePath, const int x, const int y,
+                                  const int width, const int height) {
+  return renderFromCache(renderer, cachePath, x, y, width, height);
+}
+
 void ImageBlock::renderPlaceholder(GfxRenderer& renderer, const int x, const int y) const {
   renderer.fillRect(x, y, width, height, true);
   if (width > 2 && height > 2) {

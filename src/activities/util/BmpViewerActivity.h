@@ -19,6 +19,11 @@ class BmpViewerActivity final : public Activity {
   void doSetSleepCover();
   bool canSetSleepCover() const;
   bool renderPng();
+  bool renderJpeg();
+  bool saveJpegSleepCover();
+  // The JPEG whose decode is cached at JPEG_SLEEP_TMP_PXC for the view, empty when none is.
+  std::string pxcFor;
+  void dropPixelCache();
 
   std::string filePath;
   std::vector<std::string> siblingImages;

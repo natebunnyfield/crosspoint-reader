@@ -136,4 +136,18 @@ TEST(NormalisePath, CollapsesParentReferenceWithinPath) {
 
 TEST(NormalisePath, DropsLeadingParentReferencesPastRoot) { EXPECT_EQ(FsHelpers::normalisePath("/../../etc"), "etc"); }
 
+// The image viewer opens every extension hasImageExtension names (upstream 15503ac34 added JPEG).
+TEST(HasImageExtension, NamesBmpPngAndBothJpegSpellingsAnyCase) {
+  for (const auto name : {"a.bmp"sv, "A.BMP"sv, "a.png"sv, "a.PNG"sv, "a.jpg"sv, "a.JPG"sv, "a.jpeg"sv, "a.JPEG"sv,
+                          "dir.with.dots.jpeg"sv}) {
+    EXPECT_TRUE(FsHelpers::hasImageExtension(name)) << name;
+  }
+}
+
+TEST(HasImageExtension, LeavesEverythingElseToTheOtherOpeners) {
+  for (const auto name : {"a.epub"sv, "a.txt"sv, "a.gif"sv, "a.jpgx"sv, "jpg"sv, "a.jp"sv, ""sv, ".jpg.bak"sv}) {
+    EXPECT_FALSE(FsHelpers::hasImageExtension(name)) << name;
+  }
+}
+
 }  // namespace

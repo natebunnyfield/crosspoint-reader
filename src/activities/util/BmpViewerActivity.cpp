@@ -1,6 +1,8 @@
 #include "BmpViewerActivity.h"
 
 #include <Bitmap.h>
+#include <Epub/blocks/ImageBlock.h>
+#include <Epub/converters/JpegToFramebufferConverter.h>
 #include <Epub/converters/PngToFramebufferConverter.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -11,9 +13,33 @@
 #include <algorithm>
 
 #include "CrossPointSettings.h"
+#include "TextAntiAliasing.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+
+namespace {
+// A JPEG is decoded ONCE per view into the converter's streaming 2-bit pixel cache (one band of rows in RAM
+// while it writes) at JPEG_SLEEP_TMP_PXC. The 1-bit frame, every grayscale pass and a redraw after the
+// confirmation popup all draw from that file, and Set Cover copies it into a 2-bit BMP row by row, never a
+// whole frame. It is removed when the viewer leaves the file.
+constexpr char CUSTOM_SLEEP_TMP_BMP[] = "/sleep.bmp.tmp";
+constexpr char CUSTOM_SLEEP_BAK_BMP[] = "/sleep.bmp.bak";
+constexpr char JPEG_SLEEP_TMP_PXC[] = "/sleep.bmp.pxc.tmp";
+constexpr uint8_t GRAYSCALE_PALETTE[] = {0, 0, 0, 0, 85, 85, 85, 0, 170, 170, 170, 0, 255, 255, 255, 0};
+
+// Fit inside the screen, never enlarged, centered; exact dimensions so the decoder does not re-derive them.
+RenderConfig fitImage(const ImageDimensions& dimensions, const GfxRenderer& renderer) {
+  const float scale = std::min({static_cast<float>(renderer.getScreenWidth()) / dimensions.width,
+                                static_cast<float>(renderer.getScreenHeight()) / dimensions.height, 1.0f});
+  const int width = std::max(1, std::min(renderer.getScreenWidth(), static_cast<int>(dimensions.width * scale)));
+  const int height = std::max(1, std::min(renderer.getScreenHeight(), static_cast<int>(dimensions.height * scale)));
+  RenderConfig config{(renderer.getScreenWidth() - width) / 2, (renderer.getScreenHeight() - height) / 2, width,
+                      height};
+  config.useExactDimensions = true;
+  return config;
+}
+}  // namespace
 
 BmpViewerActivity::BmpViewerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path)
     : Activity("BmpViewer", renderer, mappedInput), filePath(std::move(path)) {}
@@ -34,13 +60,31 @@ void BmpViewerActivity::loadSiblingImages() {
     return;
   }
 
-  char name[500];
+  // On the heap, not the stack: a 500-byte array here sat under the whole directory walk.
+  const auto name = makeUniqueNoThrow<char[]>(500);
+  if (!name) {
+    LOG_ERR("BMP", "OOM: sibling filename buffer");
+    dir.close();
+    return;
+  }
+  // Count first so the list is reserved once instead of growing (and fragmenting) per push.
+  size_t imageCount = 0;
   for (auto file = dir.openNextFile(); file; file = dir.openNextFile()) {
     if (!file.isDirectory()) {
-      file.getName(name, sizeof(name));
+      file.getName(name.get(), 500);
+      if (name[0] != '.' && FsHelpers::hasImageExtension(std::string_view{name.get()})) ++imageCount;
+    }
+    file.close();
+  }
+  dir.rewindDirectory();
+  siblingImages.reserve(imageCount);
+
+  for (auto file = dir.openNextFile(); file; file = dir.openNextFile()) {
+    if (!file.isDirectory()) {
+      file.getName(name.get(), 500);
       if (name[0] != '.') {
-        std::string fname(name);
-        if (FsHelpers::hasBmpExtension(fname) || FsHelpers::hasPngExtension(fname)) {
+        std::string fname(name.get());
+        if (FsHelpers::hasImageExtension(fname)) {
           siblingImages.push_back(fname);
         }
       }
@@ -60,9 +104,66 @@ void BmpViewerActivity::loadSiblingImages() {
 }
 
 bool BmpViewerActivity::canSetSleepCover() const {
-  return FsHelpers::hasBmpExtension(filePath) ||
+  return FsHelpers::hasBmpExtension(filePath) || FsHelpers::hasJpgExtension(filePath) ||
          (SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM &&
           FsHelpers::hasPngExtension(filePath));
+}
+
+bool BmpViewerActivity::renderJpeg() {
+  JpegToFramebufferConverter decoder;
+  ImageDimensions dimensions;
+  if (!decoder.getDimensions(filePath, dimensions)) return false;
+  if (dimensions.width <= 0 || dimensions.height <= 0) return false;
+
+  auto config = fitImage(dimensions, renderer);
+  const bool hasPrevious = siblingImages.size() > 1 && currentImageIndex > 0;
+  const bool hasNext = siblingImages.size() > 1 && currentImageIndex != -1 &&
+                       currentImageIndex < static_cast<int>(siblingImages.size()) - 1;
+  const auto labels = mappedInput.mapLabels(tr(STR_BACK), canSetSleepCover() ? tr(STR_SET_SLEEP_COVER) : "",
+                                            hasPrevious ? "<" : "", hasNext ? ">" : "");
+  const auto drawHints = [&]() { GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4); };
+  const auto drawFromCache = [&]() {
+    return ImageBlock::renderPixelCache(renderer, JPEG_SLEEP_TMP_PXC, config.x, config.y, config.maxWidth,
+                                        config.maxHeight);
+  };
+
+  // ONE decode per view. A cache left by an earlier draw of this same file (the popup closing, Set Cover)
+  // is drawn as it is; otherwise the file is decoded once, drawing the 1-bit frame while it streams the
+  // cache. Re-decoding for every grayscale band and plane (13 decodes) is the freeze PixelCache.h warns of.
+  bool drawn = false;
+  if (pxcFor == filePath) {
+    drawn = drawFromCache();
+    if (!drawn) dropPixelCache();  // unreadable or stale: decode afresh below
+  }
+  if (!drawn) {
+    config.cachePath = JPEG_SLEEP_TMP_PXC;
+    bool cacheWritten = false;
+    if (!decoder.decodeToFramebuffer(filePath, renderer, config, cacheWritten)) {
+      Storage.remove(JPEG_SLEEP_TMP_PXC);
+      return false;
+    }
+    if (cacheWritten) pxcFor = filePath;
+  }
+  drawHints();
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+
+  // Then the same grayscale overlay the reader's image pages and the colophon take (TextAa), each pass
+  // drawn from the cache. No cache (the card would not take it) means the 1-bit frame stays: the
+  // alternative is a decode per pass. Honors Text Anti-Aliasing Off, the owner's "pure 1-bit" switch.
+  if (pxcFor == filePath) {
+    TextAa::overlayChromeIfEnabled(renderer, [&] {
+      drawFromCache();
+      drawHints();
+    });
+  }
+  ImageBlock::releaseRenderCache();  // the cache's RAM slot (BW draw and overlay) must not outlive the view
+  return true;
+}
+
+void BmpViewerActivity::dropPixelCache() {
+  if (pxcFor.empty()) return;
+  Storage.remove(JPEG_SLEEP_TMP_PXC);
+  pxcFor.clear();
 }
 
 bool BmpViewerActivity::renderPng() {
@@ -86,6 +187,7 @@ void BmpViewerActivity::onEnter() {
   // Per file: openSibling() re-enters with a new path, and a bad sibling
   // after a good one must not inherit the good one's gate (review 2026-09-04).
   imageValid = false;
+  if (pxcFor != filePath) dropPixelCache();  // moved to another file: the old file's decode is of no use
 
   if (siblingImages.empty() && !filePath.empty()) {
     loadSiblingImages();
@@ -95,16 +197,21 @@ void BmpViewerActivity::onEnter() {
   const auto pageHeight = renderer.getScreenHeight();
   Rect popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
   GUI.fillPopupProgress(renderer, popupRect, 20);  // Initial 20% progress
-  if (FsHelpers::hasPngExtension(filePath)) {
+  if (FsHelpers::hasPngExtension(filePath) || FsHelpers::hasJpgExtension(filePath)) {
+    const bool jpeg = FsHelpers::hasJpgExtension(filePath);
     renderer.clearScreen();
     const bool hasPrevious = siblingImages.size() > 1 && currentImageIndex > 0;
     const bool hasNext = siblingImages.size() > 1 && currentImageIndex != -1 &&
                          currentImageIndex < static_cast<int>(siblingImages.size()) - 1;
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), canSetSleepCover() ? tr(STR_SET_SLEEP_COVER) : "",
                                               hasPrevious ? "<" : "", hasNext ? ">" : "");
-    if (renderPng()) {
-      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    // A JPEG draws its own hints and display (renderJpeg); a PNG is one 1-bit frame.
+    const bool decoded = jpeg ? renderJpeg() : renderPng();
+    if (decoded) {
+      if (!jpeg) {
+        GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+        renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      }
       imageValid = true;
     } else {
       renderer.clearScreen();
@@ -187,6 +294,7 @@ void BmpViewerActivity::onEnter() {
 
 void BmpViewerActivity::onExit() {
   Activity::onExit();
+  dropPixelCache();
   renderer.clearScreen();
   renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
@@ -201,10 +309,143 @@ constexpr const char* SLEEP_OVERLAY_PATH = "/sleep-overlay.bmp";
 constexpr const char* SLEEP_OVERLAY_PNG_PATH = "/sleep-overlay.png";
 }  // namespace
 
+// A JPEG as the sleep cover: decode it once, fitted (or cropped to the screen's ratio in Crop mode), into
+// the converter's streaming 2-bit pixel cache, then write a 2-bit BMP from that cache one row at a time.
+// Nothing here holds a frame: one cache band inside the decoder, one BMP row here. The BMP is built
+// beside the real file and swapped in last, so a failure at any step leaves the previous cover alone.
+bool BmpViewerActivity::saveJpegSleepCover() {
+  // An interrupted earlier run: a .bak with no /sleep.bmp is the old cover moved aside (put it back); a
+  // .bak beside a /sleep.bmp is leftover (drop it); a .tmp is a partial (drop it).
+  if (Storage.exists(CUSTOM_SLEEP_BAK_BMP)) {
+    if (!Storage.exists(SLEEP_COVER_PATH)) {
+      if (!Storage.rename(CUSTOM_SLEEP_BAK_BMP, SLEEP_COVER_PATH)) {
+        LOG_ERR("BMP", "Failed to restore the old sleep image");
+        return false;
+      }
+    } else {
+      Storage.remove(CUSTOM_SLEEP_BAK_BMP);
+    }
+  }
+  Storage.remove(CUSTOM_SLEEP_TMP_BMP);
+  bool keepBmpTemp = false;
+  // The pixel cache is the viewer's when it holds this file at the view's own size (Fit), and stays for
+  // the repaint and a second Set Cover; a cropped one is this save's alone and goes.
+  bool cropped = false;
+  const ScopedCleanup cleanup{[&keepBmpTemp, &cropped]() {
+    if (cropped) Storage.remove(JPEG_SLEEP_TMP_PXC);
+    if (!keepBmpTemp) Storage.remove(CUSTOM_SLEEP_TMP_BMP);
+  }};
+
+  JpegToFramebufferConverter decoder;
+  ImageDimensions dimensions;
+  if (!decoder.getDimensions(filePath, dimensions)) return false;
+  auto config = fitImage(dimensions, renderer);
+  if (SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP &&
+      (dimensions.width > renderer.getScreenWidth() || dimensions.height > renderer.getScreenHeight())) {
+    const float ratio = static_cast<float>(dimensions.width) / dimensions.height;
+    const float screenRatio = static_cast<float>(renderer.getScreenWidth()) / renderer.getScreenHeight();
+    cropped = true;
+    config.x = config.y = 0;
+    config.maxWidth = renderer.getScreenWidth();
+    config.maxHeight = renderer.getScreenHeight();
+    if (ratio > screenRatio) {
+      config.sourceCropX = 1.0f - screenRatio / ratio;
+    } else {
+      config.sourceCropY = 1.0f - ratio / screenRatio;
+    }
+  }
+  config.cachePath = JPEG_SLEEP_TMP_PXC;
+  if (cropped || pxcFor != filePath) {
+    // No usable cache of this view: decode (once) into it. The screen is clobbered; the caller repaints.
+    dropPixelCache();
+    if (Storage.exists(JPEG_SLEEP_TMP_PXC) && !Storage.remove(JPEG_SLEEP_TMP_PXC)) {
+      LOG_ERR("BMP", "Failed to remove previous sleep image pixels");
+      return false;
+    }
+    renderer.clearScreen();
+    bool cacheWritten;
+    if (!decoder.decodeToFramebuffer(filePath, renderer, config, cacheWritten) || !cacheWritten) {
+      LOG_ERR("BMP", "Failed to decode sleep image pixels");
+      return false;
+    }
+    if (!cropped) pxcFor = filePath;
+  }
+
+  HalFile input, output;
+  if (!Storage.openFileForRead("BMP", JPEG_SLEEP_TMP_PXC, input)) return false;
+  uint16_t width, height;
+  if (input.read(&width, sizeof(width)) != sizeof(width) || input.read(&height, sizeof(height)) != sizeof(height) ||
+      width != config.maxWidth || height != config.maxHeight) {
+    LOG_ERR("BMP", "Invalid sleep image pixels");
+    return false;
+  }
+  const size_t pixelRowBytes = (width + 3) / 4;
+  const size_t bmpRowBytes = (width + 15) / 16 * 4;
+  if (input.size() != 4 + pixelRowBytes * height) {
+    LOG_ERR("BMP", "Incomplete sleep image pixels");
+    return false;
+  }
+  auto row = makeUniqueNoThrow<uint8_t[]>(bmpRowBytes);
+  if (!row) {
+    LOG_ERR("BMP", "OOM: sleep image row");
+    return false;
+  }
+  if (!Storage.openFileForWrite("BMP", CUSTOM_SLEEP_TMP_BMP, output)) return false;
+  BmpHeader header;
+  createBmpHeader(&header, width, height, BmpRowOrder::TopDown);
+  header.infoHeader.biBitCount = 2;
+  header.infoHeader.biClrUsed = header.infoHeader.biClrImportant = 4;
+  header.infoHeader.biSizeImage = bmpRowBytes * height;
+  header.fileHeader.bfOffBits = sizeof(header) - sizeof(header.colors) + sizeof(GRAYSCALE_PALETTE);
+  header.fileHeader.bfSize = header.fileHeader.bfOffBits + header.infoHeader.biSizeImage;
+  if (output.write(&header, sizeof(header) - sizeof(header.colors)) != sizeof(header) - sizeof(header.colors) ||
+      output.write(GRAYSCALE_PALETTE, sizeof(GRAYSCALE_PALETTE)) != sizeof(GRAYSCALE_PALETTE)) {
+    LOG_ERR("BMP", "Failed to write sleep image header");
+    return false;
+  }
+  for (int y = 0; y < height; ++y) {
+    if (input.read(row.get(), pixelRowBytes) != static_cast<int>(pixelRowBytes) ||
+        output.write(row.get(), bmpRowBytes) != bmpRowBytes) {
+      LOG_ERR("BMP", "Failed to write sleep image row %d", y);
+      return false;
+    }
+  }
+  input.close();  // handles closed before any rename or remove (docs/sd-card-corruption-2026-10-04.md)
+  if (!output.close()) {
+    LOG_ERR("BMP", "Failed to close sleep image");
+    return false;
+  }
+  // The card has no atomic replace, so the old cover is moved aside, never deleted first: temp in, then
+  // the .bak dropped. A failed rename puts the old cover back, and a power cut between the two renames
+  // leaves a .bak the next save restores (above).
+  const bool hadCover = Storage.exists(SLEEP_COVER_PATH);
+  if (hadCover && !Storage.rename(SLEEP_COVER_PATH, CUSTOM_SLEEP_BAK_BMP)) {
+    LOG_ERR("BMP", "Failed to set the old sleep image aside");
+    return false;
+  }
+  if (!Storage.rename(CUSTOM_SLEEP_TMP_BMP, SLEEP_COVER_PATH)) {
+    LOG_ERR("BMP", "Failed to publish sleep image");
+    if (hadCover && !Storage.rename(CUSTOM_SLEEP_BAK_BMP, SLEEP_COVER_PATH)) {
+      // Neither name holds the cover now: keep the complete temp (the new one) too, the next save restores the .bak.
+      LOG_ERR("BMP", "Failed to put the old sleep image back; it is at %s", CUSTOM_SLEEP_BAK_BMP);
+      keepBmpTemp = true;
+    }
+    return false;
+  }
+  if (hadCover && !Storage.remove(CUSTOM_SLEEP_BAK_BMP)) {
+    LOG_ERR("BMP", "Failed to remove the old sleep image backup");  // harmless: the next save drops it
+  }
+  return true;
+}
+
 void BmpViewerActivity::doSetSleepCover() {
   GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
 
-  const bool transparentMode = SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM;
+  const bool jpeg = FsHelpers::hasJpgExtension(filePath);
+  // A JPEG always becomes /sleep.bmp (the overlay files are BMP or PNG): in Transparent mode that sets
+  // Custom, as for upstream.
+  const bool transparentMode =
+      !jpeg && SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM;
   if (!canSetSleepCover()) return;
   const char* destination = transparentMode
                                 ? (FsHelpers::hasPngExtension(filePath) ? SLEEP_OVERLAY_PNG_PATH : SLEEP_OVERLAY_PATH)
@@ -228,7 +469,9 @@ void BmpViewerActivity::doSetSleepCover() {
 
   bool success = false;
   HalFile inFile, outFile;
-  if (Storage.openFileForRead("BMP", filePath, inFile)) {
+  if (jpeg) {
+    success = saveJpegSleepCover();
+  } else if (Storage.openFileForRead("BMP", filePath, inFile)) {
     // The copy buffer was a 2048-byte stack array, which made this frame 2432 bytes
     // (measured with -fstack-usage on the riscv32 target) — 9.5x the 256-byte limit in
     // the Resource Protocol. It lived in the prologue, so it stayed on the stack across
