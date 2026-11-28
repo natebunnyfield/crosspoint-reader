@@ -168,3 +168,26 @@ Two notes, neither a regression: a build of the unpushed pre-fix v83 would
 leave caches one byte short per line (none was ever flashed or pushed, so the
 version stays 83); and a word split across a PAGE boundary is still not
 rejoined in speech, as before this batch.
+
+## Review of the follow-up port (`campaign-b7b`: the JPEG viewer and the sleep-cover confirmation)
+
+By reading only; nothing was run on a device.
+
+- **F1 (must fix), fixed.** The viewer decoded a JPEG about 13 times per view (one for the 1-bit frame, then the
+  grayscale overlay's 6 bands x 2 planes), and again on every popup close and sibling swipe. Outcome: one decode per
+  view into the 2-bit pixel cache, every other draw (gray passes, redraw after the popup, Set Cover) from that file
+  through the EPUB image path's reader; the cache is removed when the viewer leaves the file; a card that will not
+  take the cache leaves the 1-bit frame. A dismissed popup triggers no decode.
+- **F2, fixed.** `saveJpegSleepCover` removed `/sleep.bmp` before renaming the temp in. Outcome: the old cover is
+  moved to `.bak`, the temp renamed in, the `.bak` dropped; a failed rename restores it; a stale `.bak` or `.tmp` is
+  restored or dropped on entry; handles are closed first. The older BMP copy path is untouched.
+- **F3, recorded as upstream, not changed.** Setting a JPEG as the cover while the sleep screen is Transparent
+  switches the mode to Custom, because a JPEG cannot be the transparent overlay.
+- **F4, fixed (wording).** The commit message and `docs/fork-sync.md` said SleepActivity already passed a crop to the
+  JPEG converter and that images reach the recent list and the boot resume; neither is true (the only JPEG caller that
+  sets a crop is the new `saveJpegSleepCover`, and the viewer never touches `RECENT_BOOKS` or `APP_STATE`). Reworded.
+
+Checked and found clean: crop 0 is arithmetically identical for every existing JPEG caller; the PNG and BMP viewer
+flow is unchanged; images are never remembered, so no boot loop; the size caps run before allocation; the BMP header
+math and the 2-bit palette match what the reader and the sleep screen expect; the popup's press and release drains
+hold.

@@ -145,6 +145,20 @@ recorded here instead.
   (solid rectangles for U+2588 and U+25A0 when the reading font lacks them), the owner answered "take".
   Taken in batch 7 (fork `587d26f5d`).
 
+- **Image viewer for JPEG and a confirm before Set sleep cover — RULED TAKE, owner 2026-11-28.** The questions as asked: he was given this list, "Image viewer: open JPEGs and confirm before Set sleep cover; Clip and highlight text; Restyled device web pages; Swipe to delete in lists; Settings checkboxes and upstream's keyboard; The Library view from batch 5", and answered "yes to image viewer and sleep cover set, no to rest". Taken as `15503ac34`
+  and `6d649b66f` (branch `campaign-b7b`, see the Batch 7 section).
+
+- **Six features — RULED SKIP, owner 2026-11-28, "no to rest"** (same question and answer as above). For each, later
+  upstream commits that only serve it are skipped on this ruling:
+  - Clip and highlight text (`d7fcc7cec`).
+  - The device web UI restyle (`5789260cd`).
+  - Swipe to delete in lists (`ba39565ce`).
+  - The settings checkbox look (`d1509d073`).
+  - Upstream's keyboard layout and look (`b145c1431`, `8e30a699a`, the keyboard hunk of `ce9f5c28e`, and batch 4's
+    held `d5d2d67a5` and `b0b844fcc`, which the question grouped with it).
+  - The Library view (batch 5 question 1: the remainder of `652ae0d83`, `bac8f73c2`, `6c83eddbf`, `10d0aa1ec`; and
+    batch 6's `4a6283db9` and `28132052f` behind it).
+
 - **Links in the reader — RULED SKIP, owner 2026-11-27.** Asked "Keep the
   fork's footnote list, or adopt upstream's selectable links?", the owner
   answered "list". The fork keeps its footnote list and non-interactive links.
@@ -332,7 +346,7 @@ Gates: `pio run -e default` (X4) SUCCESS, RAM 59,628 B (18.2%), Flash 4,881,821 
 | 4 | `84fcff848`..`e33e3cf39` (50) | 11 (`309923156` `ce6c6cbce` `5fcd26330` `93b6fe111` `b5fb406f5` `03c484778` `6eda8f0b7` `3e60e1302` `c33a8b0e8` `c80c537f2` `0475e6938`) | 7 (`badfa95ff` `365618e47` `9d2f234e1` `54337e6d7` `b7bceb56c` `f437bb506` `2b2ba72f0`; see "Batch 4" below) | ALREADY 7; SKIP 18 (deleted subsystems, other languages, fork-curated font ids); HELD 7 (keyboard layouts, link tapping, language fonts, pioarduino bump, grayscale SDK series x2, X4 Classic CI). Plus a fork fix from `da3d50c24` (skipped-subtree close guard). Caches: section 71 -> 77, book.bin 12 -> 13, CSS 11 -> 12 | (this push) |
 | 5 | `123f3760e`..`fca8f55f5` (50) | 6 (`f64ba736a` `3555ff556` `3f874f847` `f4b4ff06c` `8e10f51df` `04ca1d53c`) | 3 (`652ae0d83` OPF metadata fix only; `92ef5707a` grey bins only; `3f70f5dfc` MEM gate only) | ALREADY 8; SKIP 18; RULED SKIP 1 (`aaf683798`); HELD 14 (9 owner questions). Plus six fixes from the adversarial review. Caches: section 77 -> 78, book.bin 13 -> 14 | (this push) |
 | 6 | `0f01106ad`..`8e30a699a` (50) | 8 (`f03d7f4db` `1d61100f9` `a70ade72e` `794ac97f4` `637ad4a5e` `457f64c69` `e2dfdeaf9` `fc4feed7e`) | 7 (`6410894cd` Spanish key only; `a09460975` list captures; `10cb2c3b2` predicate only; `56c677f68` probe loan; `f1d0af1af` 4 of 5 bugs; `ce9f5c28e` already; `e9245489f` patch 0001 already) | ALREADY 12; SKIP 8; RULED SKIP 8 (plugins x4, links x4); HELD 6 questions, not yet asked. Caches: section 79 -> 80 | (this push) |
-| 7 | `50823ffa1`..`83f9cc058` (50) | 5 (`bb855ef93` `0a9077722` `aad48b40d` `d5693c321` `9dfa92ba2`; plus `7394e40fa` RULED TAKE 2026-11-28, and a read-aloud fix from the adversarial review) | 0 | ALREADY 5 (incl. `93a14afd9`, found already in the SDK pin); SKIP 31 (incl. `bbb45c39a`, dropped after review F1); NOT PORTED 2 (`fdf5f76c0`+`28971493d`, needs a heap measurement and the `unloadAll` fix; `9610da702`, needs a human look and a heap soak); HELD 4 questions, not yet asked. SDK pointer 119f3ed -> 65c8bd8 (one cherry-pick, branch `campaign-b7`, unpushed). Caches: section 80 -> 83 | (this push) |
+| 7 | `50823ffa1`..`83f9cc058` (50) | 5 (`bb855ef93` `0a9077722` `aad48b40d` `d5693c321` `9dfa92ba2`; plus `7394e40fa` RULED TAKE 2026-11-28, and a read-aloud fix from the adversarial review) | 0 | ALREADY 5 (incl. `93a14afd9`, found already in the SDK pin); SKIP 31 (incl. `bbb45c39a`, dropped after review F1); NOT PORTED 2 (`fdf5f76c0`+`28971493d`, needs a heap measurement and the `unloadAll` fix; `9610da702`, needs a human look and a heap soak); the four HELD questions ruled 2026-11-28: `15503ac34` + `6d649b66f` TAKE (branch `campaign-b7b`), `d7fcc7cec` `5789260cd` `ba39565ce` SKIP. SDK pointer 119f3ed -> 65c8bd8 (one cherry-pick, branch `campaign-b7`, unpushed). Caches: section 80 -> 83 | (this push) |
 
 
 ### FUI port (`9e3cea2e5`), 2026-11-08
@@ -603,7 +617,7 @@ decisions:
     `e6139861a` `233f93ffb` `304ad7897` `320a97a94` (other languages).
 - **HELD (7), for the owner:**
   - `d5d2d67a5`: keyboard layout set with a globe key. A new Settings screen,
-    and it needs SDK `02d32e6`.
+    and it needs SDK `02d32e6`. **Ruled SKIP 2026-11-28** ("no to rest", with the keyboard group).
   - `7bcc3a692`: tap a link to follow it. The fork made links non-interactive
     on purpose (`ChapterHtmlSlimParser.cpp:2189`), and it changes the page
     format.
@@ -693,7 +707,7 @@ weight is in HELD, grouped below so the owner is asked once per feature.
   1. **Library view.** `652ae0d83` (remainder), `bac8f73c2`, `6c83eddbf`,
      `10d0aa1ec`: replace Recent Books with an indexed Library screen. It needs
      SDK list APIs absent at `1dc07f6` (`syncListViewport`, `requestSelection`,
-     `inputPageRows`). Visual-gated.
+     `inputPageRows`). Visual-gated. **Ruled SKIP 2026-11-28** ("no to rest").
   2. **Cover Grid home theme** for PSRAM boards (the Picco): `362c88112`,
      `581f59f93`, `d8da03ef4`. A new theme. Visual-gated.
   3. **Word and character spacing settings:** `c81b58d33`. The fork scopes
@@ -714,7 +728,7 @@ weight is in HELD, grouped below so the owner is asked once per feature.
      radio off without a restart.
   - Not new questions: `123f3760e` belongs to the USB Drive work (PR #35; it
     needs SDK `4837c11` and `77bef3e`); `b0b844fcc` rides on batch 4's held
-    keyboard layouts (`d5d2d67a5`); `bde0809a4` has been held since 2026-11-07.
+    keyboard layouts (`d5d2d67a5`, ruled SKIP 2026-11-28 with them); `bde0809a4` has been held since 2026-11-07.
 
 **Found while porting, fixed (main's CI, red since 2026-09-15):**
 `build-default` and `release.yml` called `pio pkg install -e ${{ matrix.* }}`
@@ -805,11 +819,11 @@ TAKE/PARTIAL was re-checked against the code and built before keeping it. Branch
   Needs a re-derivation and a card-corruption soak first.
 - **HELD, not yet asked (one question per feature, asked by the coordinator; nothing here is ruled):**
   1. (ruled SKIP 2026-11-27: TXT and Markdown, `9c103c87f`; see above.)
-  2. **Settings checkbox look** (`d1509d073`): needs SDK `toggleCheckbox` props, absent at the pin.
+  2. (ruled SKIP 2026-11-28: the settings checkbox look, `d1509d073`; "no to rest".)
   3. (ruled SKIP 2026-11-27: Paragraph Indentation setting, `458be7ed2`; see above.)
-  4. **Keyboard layout and look** (`b145c1431`, `8e30a699a`; also batch 4's `d5d2d67a5`/`b0b844fcc`):
-     needs SDK `225c097` keyboard props; he signed off the current keyboard.
-  5. **Library view** (`4a6283db9`, with `28132052f` skipped behind it): batch 5 question 1 still open.
+  4. (ruled SKIP 2026-11-28: upstream's keyboard layout and look, `b145c1431`, `8e30a699a`, and batch 4's
+     `d5d2d67a5`/`b0b844fcc`; "no to rest".)
+  5. (ruled SKIP 2026-11-28: the Library view, `4a6283db9`, `28132052f`, and batch 5 question 1; "no to rest".)
   6. (ruled TAKE 2026-11-27 and ported: the loading mark on wake, `f7eedbae1`; see above.)
 - **Caches:** section 79 -> 80 (`794ac97f4`); book.bin and CSS unchanged. `docs/file-formats.md`
   gains rows 79 (which was missing) and 80.
@@ -903,13 +917,12 @@ indentation) were applied without asking.
   refusal (`SdCardFont.cpp`, "VALIDATE EVERY CLASS ID") and the F2 ligature-reload branch, and it supersedes
   the batch-6 `f1d0af1af` port (`ede1608c5`) and its tests. Needs those re-derived and a heap soak on hardware
   (UNCONFIRMED).
-- **HELD, not yet asked (one question per feature):**
-  1. **Image viewer for JPEG, and a confirm before Set as sleep cover** (`15503ac34`, `6d649b66f`): open
-     .jpg/.jpeg in the viewer (the fork's is BMP and PNG).
-  2. **Clip and highlight text in EPUBs** (`d7fcc7cec`, 104 files): leans on the deleted reader menu and
-     word selection.
-  3. **Restyle the device web pages** with upstream's logo, colors and shared templates (`5789260cd`).
-  4. **Swipe a list row to delete** (`ba39565ce`).
+- **RULED 2026-11-28** (the four HELD questions of this batch, with the checkbox, keyboard and Library groups of
+  batches 4 to 6, asked as one list; the owner's answer: "yes to image viewer and sleep cover set, no to rest"):
+  - **RULED TAKE:** the image viewer for JPEG and the sleep-cover confirmation, `15503ac34` and `6d649b66f`.
+    Ported on branch `campaign-b7b` (see "Follow-up port" below).
+  - **RULED SKIP:** clip and highlight text (`d7fcc7cec`), the device web UI restyle (`5789260cd`), swipe to
+    delete (`ba39565ce`); later upstream commits that only serve them are skipped on this ruling.
 - **Caches:** section 80 -> 81 -> 82 -> 83; book.bin and CSS unchanged. `docs/file-formats.md` rows 81-83. Row 83
   also records the new byte after each serialized `TextBlock` (`lineEndJoin`, from the read-aloud fix); v82 and v83
   were never released, so they share it. The two drops do not touch layout.
@@ -933,6 +946,36 @@ indentation) were applied without asking.
 - **Device behavior is UNCONFIRMED** for every taken item that touches hardware or feel: the X3 gauge,
   the fallback-font redirect with an SD family, chapter-list selection, soft-flushed paragraphs, hyphen
   breaks, and the redaction blocks on a real panel.
+
+- **Follow-up port, 2026-11-28 (branch `campaign-b7b`, on `origin/main` `a13af2c6b`, SDK unchanged at `65c8bd8`):**
+  - `15503ac34` JPEG file viewer (fork `352e197c5`), RULED TAKE. `.jpg` and `.jpeg` open from Browse Files
+    (`FsHelpers::hasImageExtension`); images are never put in the recent list or the boot-resume state, so a bad
+    image cannot loop a boot. Sibling stepping, Back and the error screen are the viewer's own. Reused the fork's JPEG
+    converter and every guard it already has (dimension and 8 MP caps, decode yield, nothrow handles, the
+    progressive-JPEG patch). Converter additions: source crop (the PNG converter already had it; with crop 0 the
+    arithmetic is identical for every existing JPEG caller, and the only JPEG caller that sets a crop is the Crop
+    branch of `saveJpegSleepCover`), a cache-written overload, a checked cache close. ONE decode per view (review F1:
+    the first version re-decoded for every grayscale band and plane, about 13 times): the first draw decodes once
+    into the converter's streaming 2-bit pixel cache at `/sleep.bmp.pxc.tmp` while drawing the 1-bit frame; every
+    grayscale pass of the shared `TextAa` overlay, a redraw after the popup closes, and Set Cover then draw or copy
+    from that file (the EPUB image path's own reader, exposed as `ImageBlock::renderPixelCache`, its heap-gated RAM
+    slot released after the view). The cache is removed when the viewer leaves the file; a card that will not take it
+    leaves the 1-bit frame. The PNG path is unchanged. Set Cover from a JPEG writes `/sleep.bmp` as a 2-bit BMP row by
+    row from the cache via a temp file; the old cover is moved to `.bak`, the temp renamed in, the `.bak` dropped
+    (review F2), a failed rename puts it back, and the next save restores or drops a leftover `.bak` or `.tmp`.
+    Recorded, as upstream (review F3): setting a JPEG as the cover while the sleep screen is Transparent switches it to
+    Custom, because a JPEG cannot be the transparent overlay. The sibling filename buffer moved off the stack.
+  - `6d649b66f` sleep-cover confirmation (fork `f51cd55fc`), RULED TAKE. The fork's one modal, `OptionPopup`, over
+    the picture; title "Set Cover?", the file name as info line, Cancel and Set Cover, default Cancel. Existing strings
+    only, so no new string in english.yaml or spanish.yaml. The viewer's Confirm stays a release, the popup's own
+    Confirm and Back fire on press, Back with the popup up closes it and does not leave; `docs/ui-conventions.md`
+    lists it under Confirmations.
+  - Tests: two `HasImageExtension` cases in `test/fs_helpers`; the viewer and the converter are not host-buildable.
+    No translation unit added or removed. Gates on the follow-up: `pio run -e default` SUCCESS, RAM 59,612 B, Flash
+    4,890,895 B (4,886,063 before); `-e picco` SUCCESS, RAM 72,032 B, Flash 4,697,258 B; `-e simulator` SUCCESS and
+    `tools/latency/gate.sh` OK (14 turns, 2 Home entries, 2 Settings moves); host tests 1040 of 1040.
+    **UNCONFIRMED on device**: JPEG look and decode time, the sleep cover from a
+    real photo, and the popup's Back, Cancel and redraw.
 
 Gates (final tree, after the review fixes): `pio run -e default` SUCCESS, RAM 59,612 B, Flash 4,886,063 B
 (baseline 4,882,251); its `stamp_app_desc` line stamps the dev version. `pio run -e picco` SUCCESS, RAM 72,032 B,
@@ -1008,7 +1051,7 @@ TSV):
 | Settings, lists, headers, keyboard, themes, Home | 57 | live code, mostly conflicts; the fork's flat Settings and Lyra Six rules apply |
 | Reader and EPUB layout | 53 | live code; the core of what is worth taking |
 | SD plugin system (`2600a79ea`, 117 files, and its follow-ups) | 30 | **no ruling yet** |
-| Dictionary, clipping and highlight | 27 | dictionary deleted here (`1d37cb851`); clipping (`d7fcc7cec`, 104 files) has **no ruling yet** |
+| Dictionary, clipping and highlight | 27 | dictionary deleted here (`1d37cb851`); clipping (`d7fcc7cec`, 104 files) **ruled SKIP 2026-11-28** |
 | Fonts, SD fonts, glyphs | 25 | live code; the fork's font ids and families are hand-curated |
 | Docs, CI, chores | 22 | low value; taken or skipped per commit |
 | Other boards (Metalio, EEGO A4, OnePage, Paper Mono, LilyGO, X4 Pro) | 18 | boards held since 2026-09-14 |
