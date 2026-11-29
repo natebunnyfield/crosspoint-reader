@@ -180,11 +180,16 @@ TEST(CssManifestCap, AManifestOfThousandsOfStylesheetsStopsAtTheCap) {
   opf += "</manifest><spine/></package>";
 
   Cache cache("css_cap");
-  ContentOpfParser parser(cache.path(), "OEBPS/", opf.size(), nullptr);
+  // ContentOpfParser keeps REFERENCES to both paths, so the base path must outlive the parser. A
+  // literal here bound the member to a dead temporary: the test read freed memory, which happened
+  // to be empty on macOS (so hrefs looked unprefixed and the old expectations passed) and intact on
+  // Linux, where the release runner failed it (Cut release dry run, 2026-11-29).
+  const std::string basePath = "OEBPS/";
+  ContentOpfParser parser(cache.path(), basePath, opf.size(), nullptr);
   ASSERT_TRUE(parser.setup());
   parser.write(reinterpret_cast<const uint8_t*>(opf.data()), opf.size());
 
   ASSERT_EQ(parser.cssFiles.size(), ContentOpfParser::MAX_CSS_FILES);
-  EXPECT_EQ(parser.cssFiles.front(), "s0.css");
-  EXPECT_EQ(parser.cssFiles.back(), "s" + std::to_string(ContentOpfParser::MAX_CSS_FILES - 1) + ".css");
+  EXPECT_EQ(parser.cssFiles.front(), "OEBPS/s0.css");
+  EXPECT_EQ(parser.cssFiles.back(), "OEBPS/s" + std::to_string(ContentOpfParser::MAX_CSS_FILES - 1) + ".css");
 }
