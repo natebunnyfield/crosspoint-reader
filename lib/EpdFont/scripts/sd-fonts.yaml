@@ -272,18 +272,23 @@
 #     Cyrillic coverage.
 # None of those is a fault. Do not open a "drop" pass on this list without a
 # fresh ask; 354.7 MB across 13 families at 1x+2x is the state he chose.
+#
+# CUT TO FOUR on 2026-11-29. Owner, verbatim: *"reduce crossfield fonts to
+# coelacanth albo paix heros text cut edgar"*, then "Everywhere" when asked
+# whether that meant one app, both apps or every surface. Paix is the fifth
+# and is private, so it cannot be named in this public file; it reaches the
+# iOS apps through ios/private-fonts.local in the simulator repo. Dropped:
+# TeXGyreSchola, LibreFranklin (the SD family; the built-in Libre Franklin is
+# the UI face and the reader's fallback and is untouched), LibrisADF,
+# InknutJunicode, TeXGyreHeros, Almendra, Doves, VandenKeere and
+# AtkinsonHyperlegibleNext. Their recipes below are kept. A card that already
+# holds them keeps the files, and the reader withholds them from every
+# reading surface (src/ReadingFontList.cpp kRetired) rather than deleting
+# megabytes the owner might want back. The paragraphs above describe the
+# thirteen-family set as it stood before this ruling.
 installed_families:
   - Edgar
   - Coelacanth
-  - TeXGyreSchola
-  - LibreFranklin
-  - LibrisADF
-  - InknutJunicode
-  - TeXGyreHeros
-  - Almendra
-  - Doves
-  - VandenKeere
-  - AtkinsonHyperlegibleNext
   - Albo
 # Albo joined on 2026-09-14 (owner ruling, "install it everywhere"). The
 # twelfth installed family and the first drawn IN-HOUSE rather than sourced:

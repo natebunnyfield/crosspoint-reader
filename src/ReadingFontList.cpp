@@ -18,7 +18,18 @@ namespace {
 // the 2026-08-11 instruction named Rosarivo, and withholding a face the owner
 // did not ask about would be the same silent removal this file exists to make
 // deliberate. Add it when it is ruled on.
-constexpr const char* kRetired[] = {"Rosarivo"};
+//
+// The nine below were cut from installed_families on 2026-11-29 (owner: "reduce
+// crossfield fonts to coelacanth albo paix heros text cut edgar", and
+// "Everywhere" for the scope). installed_families only governs a NEW card, so
+// they are listed here too or every card provisioned before the ruling keeps
+// offering them. "LibreFranklin" is the SD family's directory name; the
+// built-in Libre Franklin is not a registry family and is not affected.
+constexpr const char* kRetired[] = {
+    "Rosarivo",      "TeXGyreSchola", "LibreFranklin", "LibrisADF",
+    "InknutJunicode", "TeXGyreHeros", "Almendra",      "Doves",
+    "VandenKeere",   "AtkinsonHyperlegibleNext",
+};
 
 }  // namespace
 

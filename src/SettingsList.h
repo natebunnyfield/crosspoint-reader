@@ -14,6 +14,7 @@
 
 #include "CrossPointSettings.h"
 #include "ReaderFontSizes.h"
+#include "ReadingFontList.h"
 #include "activities/settings/SettingsActivity.h"
 #include "notes/EditorFonts.h"  // Editor font group (owner ruling 2026-08-05)
 
@@ -40,8 +41,13 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
   if (registry) {
     const auto& families = registry->getFamilies();
     sdFamilyNames.reserve(families.size());
-    std::transform(families.begin(), families.end(), std::back_inserter(sdFamilyNames),
-                   [](const SdCardFontFamilyInfo& f) { return f.name; });
+    // The same predicate as Reader Font and the in-book cycle, so the web
+    // settings page cannot offer a family the reader withholds (the nine cut
+    // on 2026-11-29 stay on cards provisioned before the ruling). The getter
+    // and setter below both key on this list, so filtering it is consistent.
+    for (const auto& f : families) {
+      if (readingfonts::offeredForReading(f.name.c_str())) sdFamilyNames.push_back(f.name);
+    }
   }
 
   SettingInfo s;

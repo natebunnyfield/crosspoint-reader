@@ -606,9 +606,17 @@ TEST(ReadingFontList, RetiredFamiliesAreNotOfferedForReading) {
   EXPECT_TRUE(readingfonts::isRetired("rosarivo")) << "the card's directory name is matched case-insensitively";
   EXPECT_FALSE(readingfonts::offeredForReading("Rosarivo"));
 
-  // Still shipped, and must stay offered.
-  for (const char* keep : {"Edgar", "Coelacanth", "TeXGyreSchola", "LibreFranklin", "TeXGyreHeros"}) {
-    EXPECT_TRUE(readingfonts::offeredForReading(keep)) << keep << " is in installed_families and must be offered";
+  // Still shipped, and must stay offered. Paix is the owner's private fifth
+  // (2026-11-29 ruling) and reaches the apps outside installed_families.
+  for (const char* keep : {"Edgar", "Coelacanth", "Albo", "HerosTextCut", "Paix"}) {
+    EXPECT_TRUE(readingfonts::offeredForReading(keep)) << keep << " is in the shipped set and must be offered";
+  }
+  // Cut on 2026-11-29: a card provisioned before the ruling still carries
+  // them, and the reader must not offer them.
+  for (const char* cut : {"TeXGyreSchola", "LibreFranklin", "LibrisADF", "InknutJunicode", "TeXGyreHeros",
+                          "Almendra", "Doves", "VandenKeere", "AtkinsonHyperlegibleNext"}) {
+    EXPECT_TRUE(readingfonts::isRetired(cut)) << cut << " was cut on 2026-11-29";
+    EXPECT_FALSE(readingfonts::offeredForReading(cut)) << cut << " was cut on 2026-11-29";
   }
   // A face nobody has heard of is offered, not hidden -- the fallback
   // FontDisplayNames documents.
