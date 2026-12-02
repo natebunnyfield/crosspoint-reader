@@ -101,16 +101,30 @@ inline bool isSafePathComponent(const String& name) {
 }
 
 /**
+ * The part of one path component the card keeps: SdFat's parsePathName skips
+ * leading spaces and drops trailing dots and spaces, so " .crosspoint" and
+ * "XTCache." open ".crosspoint" and "XTCache". Empty when nothing is left. Every
+ * check that compares a name as text compares this (review F-07).
+ */
+std::string_view cardName(std::string_view component);
+
+/**
  * True when `path` is `ancestor` itself or lies anywhere beneath it, compared
- * the way the card compares names -- UTF-8 decoded and case-folded with
- * SdFat's own long-name table, so "/CAFÉ/x" is inside "/Café" -- ignoring
- * trailing slashes. The guard before renaming a folder: SdFat will happily
- * re-parent a folder under its own descendant, which cuts the subtree off as
- * a loop.
+ * the way the card compares names -- each component as cardName() leaves it,
+ * UTF-8 decoded and case-folded with SdFat's own long-name table, so "/CAFÉ/x"
+ * is inside "/Café" and "/a./x" inside "/a" -- ignoring extra slashes. The
+ * guard before renaming a folder: SdFat will happily re-parent a folder under
+ * its own descendant, which cuts the subtree off as a loop.
  */
 bool isSameOrInside(std::string_view path, std::string_view ancestor);
 
-/** Whether two paths name the same entry on the card (same folding as above). */
+/**
+ * Whether two paths differ only in case, folded as above. Components are NOT
+ * trimmed: WebDAV's MOVE takes a true answer as a case-only rename and renames
+ * through a name built on the destination, and a destination ending in an
+ * all-space component would put that name inside the folder being moved. Such a
+ * destination is isSameOrInside() and not this, so MOVE refuses it.
+ */
 bool isSameFatPath(std::string_view a, std::string_view b);
 
 /**

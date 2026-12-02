@@ -1032,10 +1032,10 @@ bool WebDAVHandler::isProtectedPath(const String& path) const {
     int end = path.indexOf('/', start);
     if (end == -1) end = path.length();
 
-    String segment = path.substring(start, end);
-
+    // As the card reads it, so "XTCache." is caught too (F-07).
+    const std::string_view stored = FsHelpers::cardName({path.c_str() + start, static_cast<size_t>(end - start)});
     for (const auto* item : HIDDEN_ITEMS) {
-      if (segment.equals(item)) return true;
+      if (stored == item) return true;
     }
 
     start = end + 1;

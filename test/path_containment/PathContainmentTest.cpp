@@ -56,3 +56,35 @@ TEST(PathContainment, MalformedUtf8ComparesExactly) {
   EXPECT_FALSE(isSameOrInside("/\xFE/x", "/\xFF"));
   EXPECT_FALSE(isSameOrInside("/\xC3", "/\xC3\xA9"));  // truncated sequence
 }
+
+// SdFat skips a component's leading spaces and drops its trailing dots and
+// spaces, so these name the same entry on the card. The upload lock compared
+// the text, and PUT /books/x.epub. got past it (review F-07).
+TEST(PathContainment, TrimsComponentsLikeSdFat) {
+  EXPECT_TRUE(isSameOrInside("/books/x.epub.", "/books/x.epub"));
+  EXPECT_TRUE(isSameOrInside("/books/ x.epub. .", "/books/x.epub"));
+  EXPECT_TRUE(isSameOrInside("/books./x.epub", "/books"));
+  EXPECT_TRUE(isSameOrInside("/ /books/x", "/books"));              // an all-space component is skipped
+  EXPECT_FALSE(isSameOrInside("/books/x.epub", "/books/.x.epub"));  // leading dots stay
+  EXPECT_FALSE(isSameOrInside("/books/.../x", "/books/x"));         // a dots-only name opens nothing
+}
+
+// WebDAV MOVE renames "case-only" moves through a temporary name built on the
+// destination, so a destination that is only the source plus spaces must not
+// read as one: the temporary would land inside the folder being moved (review
+// 2026-12-02).
+TEST(PathContainment, SameFatPathDoesNotTrim) {
+  for (const char* dest : {"/a/x/ ", "/a/x/  / ", "/a/x."}) {
+    EXPECT_FALSE(FsHelpers::isSameFatPath(dest, "/a/x")) << dest;
+    EXPECT_TRUE(isSameOrInside(dest, "/a/x")) << dest;
+  }
+}
+
+TEST(PathContainment, CardName) {
+  EXPECT_EQ(FsHelpers::cardName(" .crosspoint"), ".crosspoint");
+  EXPECT_EQ(FsHelpers::cardName("XTCache. ."), "XTCache");
+  EXPECT_EQ(FsHelpers::cardName("System Volume Information"), "System Volume Information");
+  EXPECT_EQ(FsHelpers::cardName("volume..2.epub"), "volume..2.epub");
+  EXPECT_EQ(FsHelpers::cardName("..."), "");
+  EXPECT_EQ(FsHelpers::cardName("  "), "");
+}

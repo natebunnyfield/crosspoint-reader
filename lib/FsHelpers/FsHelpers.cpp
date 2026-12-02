@@ -301,37 +301,58 @@ uint32_t nextCodePoint(std::string_view s, size_t& i) {
   return cp;
 }
 
+// Takes the next component off the front of `path` as the card sees it. False
+// at the end. A component of nothing but spaces is skipped, as SdFat skips it;
+// one of nothing but dots opens nothing on the card and is returned whole, so
+// it compares equal only to itself.
+bool nextCardComponent(std::string_view& path, std::string_view& component) {
+  while (!path.empty()) {
+    const size_t slash = path.find('/');
+    const std::string_view raw = path.substr(0, slash);
+    path = slash == std::string_view::npos ? std::string_view{} : path.substr(slash + 1);
+    if (raw.find_first_not_of(' ') == std::string_view::npos) continue;
+    component = FsHelpers::cardName(raw);
+    if (component.empty()) component = raw;
+    return true;
+  }
+  return false;
+}
+
 std::string_view stripTrailingSlashes(std::string_view p) {
   while (!p.empty() && p.back() == '/') p.remove_suffix(1);
   return p;
 }
 
-// Bytes of `path` matched by the whole of `prefix` under FAT name folding, or
-// npos when `prefix` is not a prefix of it.
-size_t matchFatPrefix(std::string_view path, std::string_view prefix) {
+bool sameFolded(std::string_view a, std::string_view b) {
   size_t i = 0;
   size_t j = 0;
-  while (j < prefix.size()) {
-    if (i >= path.size()) return std::string_view::npos;
-    if (fatUpcase(nextCodePoint(path, i)) != fatUpcase(nextCodePoint(prefix, j))) return std::string_view::npos;
+  while (i < a.size() && j < b.size()) {
+    if (fatUpcase(nextCodePoint(a, i)) != fatUpcase(nextCodePoint(b, j))) return false;
   }
-  return i;
+  return i == a.size() && j == b.size();
 }
 
 }  // namespace
 
+std::string_view cardName(std::string_view component) {
+  const size_t first = component.find_first_not_of(' ');
+  if (first == std::string_view::npos) return {};
+  component.remove_prefix(first);
+  const size_t last = component.find_last_not_of(". ");
+  return last == std::string_view::npos ? std::string_view{} : component.substr(0, last + 1);
+}
+
 bool isSameOrInside(std::string_view path, std::string_view ancestor) {
-  path = stripTrailingSlashes(path);
-  ancestor = stripTrailingSlashes(ancestor);
-  if (ancestor.empty()) return true;  // the root contains everything
-  const size_t matched = matchFatPrefix(path, ancestor);
-  return matched != std::string_view::npos && (matched == path.size() || path[matched] == '/');
+  std::string_view want;
+  std::string_view have;
+  while (nextCardComponent(ancestor, want)) {
+    if (!nextCardComponent(path, have) || !sameFolded(have, want)) return false;
+  }
+  return true;
 }
 
 bool isSameFatPath(std::string_view a, std::string_view b) {
-  a = stripTrailingSlashes(a);
-  b = stripTrailingSlashes(b);
-  return matchFatPrefix(a, b) == a.size();
+  return sameFolded(stripTrailingSlashes(a), stripTrailingSlashes(b));
 }
 
 bool isSafePathComponent(std::string_view name) {

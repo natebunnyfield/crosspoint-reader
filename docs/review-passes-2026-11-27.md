@@ -4,7 +4,7 @@ Owner, 2026-11-27: *"take multiple passes until 12:55"*, then *"work without me"
 
 One timed workflow (`picco-multipass-blink`, 83 agents, 11:00 to 11:53 on the Mac's clock, 12:00 to 12:53 Eastern). Six read-only finders, one lens each (the simulator's present path, device power, the frontlit page, the web pages and Settings, tests and docs, cross-repo integration), over firmware `2c9136128..4998d84da`, simulator `4c95ebd9..36206135` and freeink-sdk `e05bb17..119f3ed`. Every finding went to three skeptics told to refute it (reproduce, look for a guard, check reach); it stood on two of three. In parallel one agent built the Blink upload path (`docs/upload-from-blink.md`), and three more skeptics then tried to break that.
 
-**Result: 23 findings reported, 22 confirmed, 1 refuted; the Blink skeptics demonstrated 15 failures (some are the same defect found twice). The time box ended before any fixer ran, so all 36 below were OPEN when this file was written.** Fix pass the same day (below): 28 FIXED, R-15 partly fixed, 7 still OPEN (R-16, R-17, R-19, R-20, R-21, R-22, R-33); R-33 was later accepted by the owner (2026-12-02). Each row's status is updated by the commit that closes it. Limits: one round only (the second never started), one card, the desktop simulator and reading for everything device-side; nothing here was tried on the Picco or a real iPhone.
+**Result: 23 findings reported, 22 confirmed, 1 refuted; the Blink skeptics demonstrated 15 failures (some are the same defect found twice). The time box ended before any fixer ran, so all 36 below were OPEN when this file was written.** Fix pass the same day (below): 28 FIXED, R-15 partly fixed, 7 still OPEN (R-16, R-17, R-19, R-20, R-21, R-22, R-33); on 2026-12-02 the owner accepted R-33 and the other six were fixed. Each row's status is updated by the commit that closes it. Limits: one round only (the second never started), one card, the desktop simulator and reading for everything device-side; nothing here was tried on the Picco or a real iPhone.
 
 Repo key: **fw** = crosspoint-reader, **sim** = crosspoint-simulator, **sdk** = freeink-sdk. `[blink]` = found by the Blink skeptics.
 
@@ -166,7 +166,7 @@ The firmware draws the sleep screen while the light is still on, then switches t
 
 ### R-16 minify_js silently rewrites multi-line template literals; the syntax-only gate cannot see it
 
-**status: OPEN** · fw `scripts/build_html.py:38`
+**status: FIXED 2026-12-02** (fw `scripts/build_html.py` keeps lines inside literals, test `build_html`) · fw `scripts/build_html.py:38`
 
 minify_js drops every blank line and every line whose stripped text starts with `//`, and it does not know when it is inside a template literal or a multi-line string. A blank line, or a line such as `//cdn...` or a JS snippet, inside a backtick string is deleted. The script still parses, so check_inline_scripts (:93-117) passes, and the page then produces different strings than its source. FilesPage has 55 multi-line template chunks (147 lines), which it uses to generate EPUB XML/CSS, so the exposure is real. None of them is affected today.
 
@@ -176,7 +176,7 @@ minify_js drops every blank line and every line whose stripped text starts with 
 
 ### R-17 The gate's `node --check` on a .js temp file accepts top-level await, import and return, which a browser <script> rejects
 
-**status: OPEN** · fw `scripts/build_html.py:112`
+**status: FIXED 2026-12-02** (the gate parses with `vm.Script`, test `build_html`) · fw `scripts/build_html.py:112`
 
 check_inline_scripts writes each inline script to a `.js` temp file and runs `node --check`. Node v25 detects module syntax and retries as ESM, and it wraps CommonJS in a function. As a result it accepts top-level `await`, `import`, and a top-level `return`. All three are SyntaxErrors in a classic browser script, where the whole script then fails to run (B-080's symptom). Minification cannot introduce these constructs, so the gate still does its stated job. But the build reports 'parses' for a page the browser will not run. Parsing with `new vm.Script(src)` matches the browser's classic-script goal: it rejects all three. A `.cjs` suffix rejects await but still accepts return. No current page uses any of these.
 
@@ -199,7 +199,7 @@ glass.py links presses to frames only through the simulator's `[lat] written <se
 
 ### R-19 No test anywhere shows the Picco's 2 s idle power-off ever fires
 
-**status: OPEN** · fw `src/main.cpp:1557`
+**status: FIXED 2026-12-02** (test `panel_idle_power`) · fw `src/main.cpp:1557`
 
 O5 left the SSD2677 powered after every B/W refresh (freeink-sdk Ssd2677Driver.cpp:106 now passes turnOff through). The only thing that turns it off during normal use is the firmware chain: noteRefresh() at the six HalDisplay entry points (HalDisplay.cpp:82,96,115,173,209,225), then panelIdlePowerOffDue() (HalDisplay.cpp:250-257), then the loop block at main.cpp:1556-1560, then powerOffIdlePanel(). No test runs any link of that chain. The firmware host tests link a stub HalDisplay (test/cmake/HostThemeStack.cmake:19), so lib/hal/HalDisplay.cpp is never compiled there. The simulator's mirror is `bool panelIdlePowerOffDue(uint32_t) const { return false; }` and `void powerOffIdlePanel() {}` (crosspoint-simulator src/HalDisplay.h:166-167), so simulator_picco compiles the main.cpp branch but never takes it. The SDK's test_picco covers only the driver's PON/POF order. If an entry point lost its noteRefresh(), or the block moved below one of loop()'s early returns, every test would stay green and the device would keep the panel powered with no limit. Nobody would see that, only feel it in battery life. The device is UNCONFIRMED by the lag doc's own account. The global rule for a feature that must 'fire' asks for a proof that it runs. The decision (due after N ms since the last refresh, cleared by the power-off, re-armed by the next refresh) is pure and could be pinned by a host test of HalDisplay's three functions with a fake millis().
 
@@ -209,7 +209,7 @@ O5 left the SSD2677 powered after every B/W refresh (freeink-sdk Ssd2677Driver.c
 
 ### R-20 No test covers the Picco device Settings list (Font Size presence or position)
 
-**status: OPEN** · fw `src/activities/settings/SettingsActivity.cpp:250`
+**status: FIXED 2026-12-02** (sim `tests/test_picco_font_size_row.sh`) · fw `src/activities/settings/SettingsActivity.cpp:250`
 
 The Reader Font Size row is admitted on the Picco by name and moved to index 1 with std::rotate. Nothing asserts the Picco device list's contents or order. A future rename of the row's nameId, or a filter change, would silently remove the only way the Picco can change the reading size (the reason given in the commit).
 
@@ -219,7 +219,7 @@ The Reader Font Size row is admitted on the Picco by name and moved to index 1 w
 
 ### R-21 scanlines_dirty never checks the upload box on the edits that matter, so a wrong box passes
 
-**status: OPEN** · sim `tests/scanlines_dirty_test.cpp:159`
+**status: FIXED 2026-12-02** (sim `tests/scanlines_dirty_test.cpp` uploads through the box) · sim `tests/scanlines_dirty_test.cpp:159`
 
 The shipping path uploads only the Rect that scandirty::refill returns (src/SurfaceTube.cpp:420-425, SDL_UpdateTexture(scanTexture, &r, ...) out of scanFieldPx). The test checks that Rect only for a single pixel (line 112) and for a whole-field edit (line 141). The menu-step case (line 131) and the 600 chained random edits (line 159) compare only the in-memory kept field, which refill writes pixel by pixel whatever box it reports. So a box that misses changed pixels leaves the texture stale on screen while every check passes. letterpress_dirty does not have this gap, because its patched() copies through the returned box.
 
@@ -229,7 +229,7 @@ The shipping path uploads only the Rect that scandirty::refill returns (src/Surf
 
 ### R-22 frontlit_page floor and direction gates skip half the device's reachable settings
 
-**status: OPEN** · sim `tests/frontlit_page_test.cpp:86`
+**status: FIXED 2026-12-02** (sim `tests/frontlit_page_test.cpp` covers every integer setting) · sim `tests/frontlit_page_test.cpp:86`
 
 The test comment and run_all.sh say every setting clears 7:1 'over the whole grid'. The grid steps by 2 on both axes (lines 86-87). The firmware rows step by 5 (SettingsList.h:790-793, {0,100,5}), so 5, 15, 25 ... 95 on each axis are never checked: 121 of the 441 reachable settings are covered. The warmth-direction loop also checks only Brightness 0/25/50/75/100. A future retune that dips under the floor, or reverses warmth, only at an odd multiple of 5 would pass the gate. Today the model is clean. A probe found 0 floor failures over all 10,201 integer settings (worst 7.000 light/dark) and 0 direction failures over the full 5-step device grid, so this is latent.
 
@@ -404,12 +404,12 @@ Fixers closed the rows marked FIXED above. Three reviewers then reviewed the fix
 
 Confirmed, not repaired (over the cap of six or low severity):
 
-- **F-07 latent.** The protected-path check and the upload-lock check compare text without SdFat's trimming of leading spaces and trailing dots and spaces. `path=/ .crosspoint` reaches /.crosspoint (the same dot paths WebDAV already serves on purpose). On the device, `PUT /books/x.epub.` during a page upload of x.epub is not answered 423. Fix option: one FsHelpers function that trims each component the way SdFat does, used by both checks (`src/network/CrossPointWebServer.cpp:164`).
-- **F-08 test-gap.** test_blink_upload FAILs instead of SKIPping when its port is held by something that does not speak HTTP, or when port+1 is taken. Use a TCP probe like test_web_server_hardening.sh:32-36.
-- **F-09 test-gap.** The firmware's "no file was chosen" 400 cannot be reached on the simulator, because the shim turns a `filename=""` part into a text field (`src/WebServer.cpp:868`). Both paths answer 400 and write nothing.
+- **F-07 latent.** The protected-path check and the upload-lock check compare text without SdFat's trimming of leading spaces and trailing dots and spaces. `path=/ .crosspoint` reaches /.crosspoint (the same dot paths WebDAV already serves on purpose). On the device, `PUT /books/x.epub.` during a page upload of x.epub is not answered 423. Fix option: one FsHelpers function that trims each component the way SdFat does, used by both checks (`src/network/CrossPointWebServer.cpp:164`). **FIXED 2026-12-02 (`FsHelpers::cardName`, used by both protected-path checks and by `isSameOrInside`).**
+- **F-08 test-gap.** test_blink_upload FAILs instead of SKIPping when its port is held by something that does not speak HTTP, or when port+1 is taken. Use a TCP probe like test_web_server_hardening.sh:32-36. **FIXED 2026-12-02 (TCP probe of both ports).**
+- **F-09 test-gap.** The firmware's "no file was chosen" 400 cannot be reached on the simulator, because the shim turns a `filename=""` part into a text field (`src/WebServer.cpp:868`). Both paths answer 400 and write nothing. **FIXED 2026-12-02 (a part that names a filename, even an empty one, is a file part).**
 - **F-10 visible-bug (the R-15 dark arm).** In an iOS dark-mode session that was in light mode with the lamp on, the sleep screen still sits on the lit paper. Only the active polarity's pair is published (`ios/CrossPointIOSShim.cpp:1894`). Every option changes the look, so this is the owner's call: (a) publish both pairs whenever the pair syncs, (b) publish both from the sleep tick only, (c) leave it.
-- **F-11 cosmetic.** `docs/menu-nav-lag-2026-11-27.md:60,77` cites main.cpp:1556-1559. The block is now 1557-1560.
-- **F-12, outside the ask.** POST /api/fonts/upload has the R-02 shape. A POST with no file part, after a good font upload, answers `{"ok":true}` and writes nothing. Fix: claim fontUpload.valid once, as R-02 did.
+- **F-11 cosmetic.** `docs/menu-nav-lag-2026-11-27.md:60,77` cites main.cpp:1556-1559. The block is now 1557-1560. **FIXED 2026-12-02 (cites the constant, not the lines).**
+- **F-12, outside the ask.** POST /api/fonts/upload has the R-02 shape. A POST with no file part, after a good font upload, answers `{"ok":true}` and writes nothing. Fix: claim fontUpload.valid once, as R-02 did. **FIXED 2026-12-02 (claimed once).**
 
 Gate on fw 9c56e23a5 / sim 93062304 / SDK 119f3ed (all green):
 - Firmware ctest: 976 of 976 pass.
@@ -421,7 +421,7 @@ Gate on fw 9c56e23a5 / sim 93062304 / SDK 119f3ed (all green):
 
 The skips: three tests need the desktop `simulator` env, which the gate does not build. Four need `fs_/.crosspoint/settings.json`. Those four were run off-gate on a scratch card:
 - test_web_server_hardening, test_manage_files_and_wifi_nav and test_note_editor_repaint pass.
-- **test_text_entry fails, and that is pre-existing.** Its "LEFT x2 is Device Owner" walk predates commit 669167dde, which put the GitHub Token and Claude API Key rows in between, so it now types into a secret field. The fix is to retarget the walk or assert on the row's title. It is not fixed yet.
+- **test_text_entry fails, and that is pre-existing.** Its "LEFT x2 is Device Owner" walk predates commit 669167dde, which put the GitHub Token and Claude API Key rows in between, so it now types into a secret field. The fix is to retarget the walk or assert on the row's title. Fixed 2026-12-02: the walk goes four rows back, on a scratch card.
 
 
 ## The owner's fade recording, 2026-11-27 (after the passes)
@@ -528,3 +528,15 @@ R-33 needs a press to land in a window of about one present (roughly 60-80 ms af
 | (d) | Accept it | that frame leaves no afterglow |
 
 The scanline field and its readback are keyed on the page sequence (`src/SurfaceTube.cpp:313-319`), so a fade present serves them from cache; what a fade present itself costs was not measured.
+
+## The remaining findings, 2026-12-02
+
+Owner, 2026-12-02: "Fix all" (R-16, R-17, R-19, R-20, R-21, R-22, F-07, F-08, F-09, F-11, F-12 and the test_text_entry walk). F-10 is a look and went to the owner separately.
+
+Each test was shown failing without its fix: build_html 6 of its first 10 against the old script; panel_idle_power 2 of 7 with `noteRefresh()` removed from `displayWindow()`; scanlines_dirty 597 checks against the R-21 mutant; test_blink_upload 6 checks against a simulator built from the code before (F-07 three paths plus the lock, F-09, F-12); test_picco_font_size_row with the row's name dropped from `isPiccoDeviceRow`. R-22 is a widening only: the model was clean before and is clean over the whole range. The four pages minify byte for byte as before.
+
+Limits: `lines_inside_literals()` is a scanner, so a regex literal it takes for a division can end it early; a literal left open stops the build rather than passing. The R-19 main-loop check reads main.cpp's text, not its run. F-07 covers SdFat's trimming; the protected names are still compared case-sensitively, as before. COPY to the source's own name with a trailing dot is still not recognized as the same file, as before.
+
+Adversarial review, 2026-12-02 (read-only, the uncommitted diff). Found and fixed before the commit: `isSameFatPath()` had been trimmed too, so a WebDAV MOVE of a folder to its own path plus an all-space component read as a case-only rename and would have re-parented the folder inside itself (`SameFatPathDoesNotTrim`); the same change answered a MOVE with Overwrite F as a rename on the simulator; the page scanner took `i++ / 2` and a member named like a keyword for a regex, and a regex after `if (...)` for a division. Pre-existing and open: the protected-path checks compare the long name only, and the card also answers to a short alias (read in SdFat, not run). Pre-existing and fixed here because it is the same function: a `// */` line closing a block comment was dropped.
+
+Checked and found clean: the upload lock, FileManager and BmpViewer callers; every ordinary name against both protected checks; the font upload claim; `filename=""` and unquoted `filename=` against the device's parser; `vm.Script`; nested templates, escapes and class regexes; all six `noteRefresh()` sites; the assertions in the new tests, by reading.

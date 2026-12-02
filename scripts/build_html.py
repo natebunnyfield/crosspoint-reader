@@ -5,7 +5,6 @@ import hashlib
 import shutil
 import subprocess
 import sys
-import tempfile
 
 SRC_DIR = "src"
 HTML_EXT = ".html"
@@ -29,6 +28,123 @@ def minify_css(css: str) -> str:
     return '\n'.join(lines) + '\n' if lines else ''
 
 
+# A '/' after one of these starts a regex literal, not a division.
+REGEX_AFTER_WORDS = {"return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "do", "await", "yield"}
+
+
+def lines_inside_literals(js: str) -> set:
+    """Indexes of the lines that begin inside a template literal or a string.
+
+    Their text is data the script uses, so minify_js must not touch it (R-16).
+    A scanner, not a parser: it knows strings, template literals with nested
+    ${}, comments, and regex literals by what precedes the slash. One it cannot
+    follow to the end of the script stops the build.
+    """
+    inside = set()
+    line = 0
+    i = 0
+    prev = ""    # last significant character of code
+    word = ""    # the identifier or keyword ending there
+    parens = []  # per open (: whether a regex can follow its )
+    braces = []  # per open ${}: the number of plain { open inside it
+    state = "code"  # code, template, or the quote that opened the string
+    n = len(js)
+
+    def newline():
+        nonlocal line
+        line += 1
+        if state != "code":
+            inside.add(line)
+
+    while i < n:
+        c = js[i]
+        two = js[i:i + 2]
+        if state == "code":
+            if two == "//":
+                end = js.find("\n", i)
+                i = n if end < 0 else end
+                continue
+            if two == "/*":
+                end = js.find("*/", i + 2)
+                end = n if end < 0 else end + 2
+                lines = js.count("\n", i, end)
+                line += lines
+                if lines:
+                    inside.add(line)  # holds the */, even when it starts with //
+                i = end
+                continue
+            if two in ("++", "--"):
+                prev, word = "x", ""  # ends an operand: a / after it divides
+                i += 2
+                continue
+            if c == "/" and (prev == "" or prev in "(,=:[!&|?{};+-*%~^<>" or word in REGEX_AFTER_WORDS):
+                i += 1
+                in_class = False
+                while i < n and js[i] != "\n" and (in_class or js[i] != "/"):
+                    if js[i] == "\\":
+                        i += 1
+                    elif js[i] == "[":
+                        in_class = True
+                    elif js[i] == "]":
+                        in_class = False
+                    i += 1
+                i += 1
+                prev, word = "/", ""
+                continue
+            if c in "'\"`":
+                state = "template" if c == "`" else c
+            elif c == "(":
+                parens.append(word in ("if", "while", "for", "with"))
+            elif c == ")" and parens and parens.pop():
+                prev, word = ";", ""  # a statement follows, so a / opens a regex
+                i += 1
+                continue
+            elif c == "{" and braces:
+                braces[-1] += 1
+            elif c == "}" and braces:
+                if braces[-1] == 0:
+                    braces.pop()
+                    state = "template"
+                    i += 1
+                    continue
+                braces[-1] -= 1
+            if c == "\n":
+                newline()
+            elif c.isalnum() or c in "_$":
+                # "." first marks a member name (a.in), which is never a keyword.
+                glued = i > 0 and (js[i - 1].isalnum() or js[i - 1] in "_$")
+                word = (word if glued else "." if prev == "." else "") + c
+                prev = c
+            elif not c.isspace():
+                prev, word = c, ""
+        elif c == "\\":
+            if js[i + 1:i + 2] == "\n":
+                i += 1
+                newline()
+            else:
+                i += 1
+        elif state == "template":
+            if c == "`":
+                state, prev, word = "code", ")", ""
+            elif two == "${":
+                braces.append(0)
+                state, prev, word = "code", "{", ""
+                i += 1
+            elif c == "\n":
+                newline()
+        elif c == state or c == "\n":
+            if c == "\n":
+                state = "code"
+                newline()
+            state, prev, word = "code", ")", ""
+        i += 1
+
+    if state != "code" or braces:
+        sys.exit("minify_js: a template literal or string does not close; "
+                 "lines_inside_literals() could not follow this script")
+    return inside
+
+
 def minify_js(js: str) -> str:
     """Conservative JS minification: strip comment-only lines and blank lines.
 
@@ -36,10 +152,15 @@ def minify_js(js: str) -> str:
     // comment are removed.  Inline comments after code are left untouched,
     so URLs like https://... and regex literals are safe.  This avoids the
     complex state-machine needed for full tokenisation while still trimming the
-    ~20 KB of developer comments found in FilesPage.html.
+    ~20 KB of developer comments found in FilesPage.html. A line that begins
+    inside a template literal or a string is part of it and is kept as it is.
     """
     out = []
-    for line in js.splitlines(keepends=True):
+    inside = lines_inside_literals(js)
+    for number, line in enumerate(re.findall(r"[^\n]*\n|[^\n]+", js)):
+        if number in inside:
+            out.append(line)
+            continue
         if line.strip().startswith('//'):
             continue
         if not line.strip():
@@ -111,12 +232,12 @@ def check_inline_scripts(file_path: str, html: str) -> None:
     for i, js in enumerate(scripts):
         if not js.strip():
             continue
-        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
-            f.write(js)
-        try:
-            result = subprocess.run([node, "--check", f.name], capture_output=True, text=True)
-        finally:
-            os.unlink(f.name)
+        # vm.Script parses as a browser's classic <script> does. `node --check`
+        # also accepts top-level await, import and return, which no browser
+        # runs (R-17).
+        result = subprocess.run(
+            [node, "-e", 'new (require("vm").Script)(require("fs").readFileSync(0, "utf8"))'],
+            input=js, capture_output=True, text=True, encoding="utf-8")
         if result.returncode != 0:
             err = next((l for l in result.stderr.splitlines() if l.startswith("SyntaxError")), "syntax error")
             sys.exit(f"{file_path}: inline script {i} does not parse after minification: {err}")

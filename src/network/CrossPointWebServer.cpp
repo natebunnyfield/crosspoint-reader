@@ -16,6 +16,8 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "CrossPointSettings.h"
 #include "FontInstaller.h"
@@ -144,11 +146,14 @@ String normalizeWebPath(const String& inputPath) {
 }
 
 bool isProtectedItemName(const String& name) {
-  if (name.startsWith(".")) {
+  // As the card reads it, so " .crosspoint" and "XTCache." are refused too
+  // (F-07). The untrimmed test stays for a name of nothing but dots.
+  const std::string_view stored = FsHelpers::cardName({name.c_str(), name.length()});
+  if (name.startsWith(".") || (!stored.empty() && stored.front() == '.')) {
     return true;
   }
   for (const auto* item : HIDDEN_ITEMS) {
-    if (name.equals(item)) {
+    if (stored == item) {
       return true;
     }
   }
@@ -2429,7 +2434,10 @@ void CrossPointWebServer::handleFontUploadData() {
 }
 
 void CrossPointWebServer::handleFontUpload() {
-  if (fontUpload.valid) {
+  // Claimed once, as R-02 does for /upload: a POST with no file part never
+  // reaches handleFontUploadData(), so it must not be answered with the
+  // previous request's success (F-12).
+  if (std::exchange(fontUpload.valid, false)) {
     sdFontSystem.markRegistryDirty();
     server->send(200, "application/json", "{\"ok\":true}");
     LOG_DBG("WEB", "Font upload complete: %s", fontUpload.filePath.c_str());

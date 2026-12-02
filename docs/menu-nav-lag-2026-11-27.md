@@ -57,7 +57,7 @@ under `FREEINK_DEVICE_PICCO`, `src/util/ButtonNavigator.h:63-67`; the X4 and X3
 still wrap). And the Picco's panel is no longer powered on and off per step:
 the SSD2677 driver honors `turnOff`, so the rails stay up between refreshes and
 the main loop powers the panel off once 2 s pass with none (O5,
-`freeink-sdk .../Ssd2677Driver.cpp:137-149`, `src/main.cpp:1556-1559`). O5 is
+`freeink-sdk .../Ssd2677Driver.cpp:137-149`, `src/main.cpp` `PANEL_IDLE_POWER_OFF_MS`). O5 is
 built and **UNCONFIRMED on the device**. On the app side the rulings took the
 light Settings step further than the two fixes above: desktop press -> glass
 median 54.5 -> 31.0 ms with the hold released at the end of the render pass
@@ -74,7 +74,7 @@ rows of the table under "Decisions for the owner" carry each measurement.
 | Step | `ButtonNavigator` press = one row; hold > 500 ms repeats every 500 ms (`src/util/ButtonNavigator.cpp:92-99`) | same firmware |
 | Hold on a list | page jump (`src/activities/UiListActivity.cpp:115-118`); since O1 it stops on the last or first row on the Picco, where it wrapped last page -> first when surveyed and still does on the X4/X3 (`ButtonNavigator.cpp:115-155`, `ButtonNavigator.h:63-67`) | same firmware |
 | Render | render task, coalesces queued requests (`src/activities/ActivityManager.cpp:53`) | same, on a host thread |
-| Panel | windowed refresh offered (`lib/GfxRenderer/GfxRenderer.cpp:2535-2556`) but the SSD2677 has none: whole-panel FAST every frame (`freeink-sdk .../PanelDriver.h:60-63`, `Ssd2677Driver.cpp:89-109`). When surveyed each frame was PON + refresh + POF; since O5 the power-on runs only when the rails are down and the power-off waits for 2 s with no refresh (`Ssd2677Driver.cpp:137-149`, `src/main.cpp:1556-1559`) | instant; then the present: 30 ms hold (`crosspoint-simulator src/HalDisplay.cpp:906`, armed at `:1118`; since O2 released when the render pass ends with no gray pass, `:1129-1135`), field builds, 55 ms beam, glass readback -- all on the main thread that also runs `loop()` |
+| Panel | windowed refresh offered (`lib/GfxRenderer/GfxRenderer.cpp:2535-2556`) but the SSD2677 has none: whole-panel FAST every frame (`freeink-sdk .../PanelDriver.h:60-63`, `Ssd2677Driver.cpp:89-109`). When surveyed each frame was PON + refresh + POF; since O5 the power-on runs only when the rails are down and the power-off waits for 2 s with no refresh (`Ssd2677Driver.cpp:137-149`, `src/main.cpp` `PANEL_IDLE_POWER_OFF_MS`) | instant; then the present: 30 ms hold (`crosspoint-simulator src/HalDisplay.cpp:906`, armed at `:1118`; since O2 released when the render pass ends with no gray pass, `:1129-1135`), field builds, 55 ms beam, glass readback -- all on the main thread that also runs `loop()` |
 
 ## Measured (iOS Simulator, Picco app, Settings, light)
 
