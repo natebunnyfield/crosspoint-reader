@@ -4,7 +4,7 @@ Owner, 2026-11-27: *"take multiple passes until 12:55"*, then *"work without me"
 
 One timed workflow (`picco-multipass-blink`, 83 agents, 11:00 to 11:53 on the Mac's clock, 12:00 to 12:53 Eastern). Six read-only finders, one lens each (the simulator's present path, device power, the frontlit page, the web pages and Settings, tests and docs, cross-repo integration), over firmware `2c9136128..4998d84da`, simulator `4c95ebd9..36206135` and freeink-sdk `e05bb17..119f3ed`. Every finding went to three skeptics told to refute it (reproduce, look for a guard, check reach); it stood on two of three. In parallel one agent built the Blink upload path (`docs/upload-from-blink.md`), and three more skeptics then tried to break that.
 
-**Result: 23 findings reported, 22 confirmed, 1 refuted; the Blink skeptics demonstrated 15 failures (some are the same defect found twice). The time box ended before any fixer ran, so all 36 below were OPEN when this file was written.** Fix pass the same day (below): 28 FIXED, R-15 partly fixed, 7 still OPEN (R-16, R-17, R-19, R-20, R-21, R-22, R-33). Each row's status is updated by the commit that closes it. Limits: one round only (the second never started), one card, the desktop simulator and reading for everything device-side; nothing here was tried on the Picco or a real iPhone.
+**Result: 23 findings reported, 22 confirmed, 1 refuted; the Blink skeptics demonstrated 15 failures (some are the same defect found twice). The time box ended before any fixer ran, so all 36 below were OPEN when this file was written.** Fix pass the same day (below): 28 FIXED, R-15 partly fixed, 7 still OPEN (R-16, R-17, R-19, R-20, R-21, R-22, R-33); R-33 was later accepted by the owner (2026-12-02). Each row's status is updated by the commit that closes it. Limits: one round only (the second never started), one card, the desktop simulator and reading for everything device-side; nothing here was tried on the Picco or a real iPhone.
 
 Repo key: **fw** = crosspoint-reader, **sim** = crosspoint-simulator, **sdk** = freeink-sdk. `[blink]` = found by the Blink skeptics.
 
@@ -345,7 +345,7 @@ The doc says the dark page's scanline depth is capped by the contrast headroom a
 
 ### R-33 Deferred glass readback (rule 3) loses the afterglow of a fully swept frame when the next frame arrives within one present
 
-**status: OPEN** · sim `src/HalDisplay.cpp:4553`
+**status: CLOSED, accepted by the owner 2026-12-02** · sim `src/HalDisplay.cpp:4553`
 
 Rule 3 (734d887a) moved the glass readback from the present where frame N's sweep finishes (P, beamFinishedHere at HalDisplay.cpp:4155, so deferToNext is passed at :4659) to the next present (P+1, requested at :5192). If the render task writes frame N+1 between P's pixel-lock section and P+1's, the capture still holds N-1. At P+1, captureIsCurrent (:3682) is false, so N+1 lands whole (:3698-3700). That is the half the earlier review accepted. The trail deposit is also skipped: freshGlass (:4553) compares depositedGlassSeq, which was set to N-1 when N arrived (:4593), with glassSeq, still N-1. P+1 defers its capture again because it landed whole, and P+2 captures N+1 (:4663). So N, which was wholly on the glass after its sweep reached the foot, is never captured and never deposited. On a dark page it leaves no afterglow and goes out at once while the frames before and after it fade. Before 734d887a the old shouldCapture had no deferToNext, so P captured N before its flip; N+1 then swept over N and deposited it. The firmware doc's review (docs/menu-nav-lag-2026-11-27.md:172-176) accepts only 'a frame can land whole where it used to sweep', and :182 lists 'no double or missing phosphor deposit' as checked clean, which is wrong for this window. GlassCapture.h:57-58 says 'The next present composes the same glass from cache, so it reads back the same picture', which is also false here: the next present carries N+1. Owner decision (nothing proposed is built): the four options and their costs are under "R-33: options awaiting the owner" at the foot of this file. Both false statements above were corrected on 2026-11-27 (fw 8cb0d7be3, sim 3e35db04); the defect itself is not fixed.
 
@@ -514,7 +514,9 @@ Second review (of 3e8c8c82) confirmed all three defects fixed. It found one new 
 
 In the fixed arm above, presents #4 and #5 each carried a new frame (`changed=1`, upload BUILD) with no deposit (`lastAdd` stayed 3690), and no glass capture ran between #2 and #6. So the row-1 frame was never captured or deposited, and the Browse Files band left no afterglow. That is the R-33 sequence, seen once. Not reproduced deliberately and not counted.
 
-### R-33: options awaiting the owner
+### R-33: CLOSED, accepted (option d)
+
+**Owner, 2026-12-02: "Accept it".** A press that lands in the window leaves that step without afterglow; no code changes. Do not re-propose (a), (b) or (c) without a fresh ask. The options as put to the owner:
 
 R-33 needs a press to land in a window of about one present (roughly 60-80 ms after the previous step's sweep reached the foot of the glass). No fix without added latency was found, so nothing is built.
 

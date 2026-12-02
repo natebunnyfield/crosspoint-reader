@@ -209,7 +209,8 @@ O5 reduces (built, device UNCONFIRMED). The FAST waveform's duration on the SE04
   runs. About one present wide and self-correcting; the tables count it
   ("landed whole"). The ~35 ms readback still costs the main thread, one present
   later. **Not only cosmetic, and not self-correcting for the frame it skips**
-  (review R-33 in `docs/review-passes-2026-11-27.md`, OPEN): a frame that
+  (review R-33 in `docs/review-passes-2026-11-27.md`, accepted by the
+  owner 2026-12-02): a frame that
   finished its sweep and is replaced before the deferred readback runs is never
   captured, so it is never deposited and leaves no afterglow on a dark page.
 - **Checked clean** (per the reviewer): the glass cannot stay stale forever (every
