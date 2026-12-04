@@ -19,6 +19,13 @@ it never merges.
 
 ## Where the backlog count lives now
 
+**Campaign state, 2026-12-04:** batches 1-12 cover upstream through `68d2bc00c`, which was
+`upstream/develop`'s head when re-fetched that day, so the per-commit campaign is current (branches
+`campaign-b8`..`campaign-b12` not yet pushed). Still HELD for the owner: batch 12's nine (`7e1476442`,
+`5c4e609c0`, `0527d0eab`, `a6be7fd06`, `d22703897`, `1fc308cb6`, `3393b179f`, `6e1b657e3`, `ee5e25ea8`); the
+ruled SDK steps (`37138937b` as `0ca892a` + `a666c92`, `20c086117` after `523122e`, the display series one
+commit at a time) wait for their own SDK step. New upstream commits after `68d2bc00c` start batch 13.
+
 **B-002 was closed on 2026-08-19** and its content moved here, which is where it
 should always have been: an unmerged upstream backlog is a standing cost of a
 deliberately divergent fork, not a defect, and a bug entry that can never close
@@ -409,6 +416,7 @@ Gates: `pio run -e default` (X4) SUCCESS, RAM 59,628 B (18.2%), Flash 4,881,821 
 | 9 | `b912e0009`..`10709120e` (50) | 9 (`b912e0009` `f8936ba67` `3e2af4878` `c6a2e3113` `8b2ba5e9f` `4663d1774` `9c3fbdd15` `daf0c1774` `31dc683f9`) | 2 (`83df537d1` kern-safe early exit only; `c1d99e569` exact-length check only) | ALREADY 5; SKIP 30 (incl. upstream Picco `fb2a8a8f1` `8f4d035cb`, candidates listed); HELD 4 (font registry paths, B/W images, line spacing percent, scaled sleep images). Caches: section 86 -> 88 | (not pushed) |
 | 10 | `6b863e485`..`1d3536f06` (50) + 3 ruled ports | 4 (`4042e4548` `ad53eb645` `91e9efc37` `1d3536f06`; plus ruled `51089beb2` `5d1142c18` `60d3c8bbd` (scaling half)) | 3 (`057e16a45` minify only; `42d58daaa` Spanish only; `2ec01c966` no plugin-job pool) | ALREADY 4; SKIP 37 (incl. plugins x13); HELD 2 (`37138937b` SDK bump, `136c26553` license notices). Simulator stubs on its `campaign-b10`. Caches: section 88 -> 89 | (not pushed) |
 | 11 | `818a15400`..`4084e3afe` (50) | 4 (`4da7bb900` `4b6fdece1` `3a5bfac37` `57bdfb85e`) | 5 (`9d76fc7b9` PROPFIND 403 only; `3c42dfdef` live hunks; `82e2ab0c1` finalizeBuild release only; `82bd44e48` clean files only; `9ac347573` onExit only) | ALREADY 5; SKIP 31; follow-ups `6658bf6e3` `b0a1206c6` (review); HELD 5 (`f8db833f1` CJK font, `20c086117` OptionPopup scroll needs SDK, `5058eb436` `6e7caa222` SDK display series, `472021cb7` Indic shaping). Caches: section 89 -> 90 | (not pushed) |
+| 12 | `fdac1f9f9`..`68d2bc00c` (61) + 2 ruled ports | 12 (`fdac1f9f9` `3331d1896` `c92ee9ebc` `b824acb78` `cf27f9e3c` `1a9fdc10d` `cdd0f3316` `f7e5e655d` `68c22f144` `5b0c7c65f` `4a5b7ce9e` `68d2bc00c`; plus ruled `072b6fc74` `136c26553`) | 5 (`9d8b021f3` ScopedTempDir; `08d9d68de` truncated book.bin; `a2b0d48b0` Spanish only; `4c36e7cc0` selection only; `d4bc48688` settings string check) | ALREADY 4; SKIP 31 (incl. CJK follow-ups `352877f1a` `47a4e9e5d` by ruling); HELD 9 (`7e1476442` font tables, `5c4e609c0` UI font, `0527d0eab` UI hinting, `a6be7fd06` TLS needs SDK, `d22703897` PSRAM render, `1fc308cb6` `3393b179f` serial hooks, SDK bumps `6e1b657e3` `ee5e25ea8`); review fix `1adad697b`. iOS source list on simulator `campaign-b12`. Caches: section 90 -> 92, book.bin 14 -> 15. Current to upstream head | (not pushed) |
 
 
 ### FUI port (`9e3cea2e5`), 2026-11-08
@@ -1424,6 +1432,99 @@ moves) on a fresh `.pio/build-sim` build of `5a770189a` (the two later commits t
 they change is instantiated). Host tests: 1072 of 1072 pass (two new cases); `LineBreakQuality.TotalFitCostsASmallMultipleOfGreedy`,
 a timing case, failed once under `ctest -j6` load and passed alone and at `-j4`. `platformio.ini` changed,
 so every env rebuilt in full.
+
+### Batch 12 (2026-12-04): `fdac1f9f9`..`68d2bc00c`, 61 commits, plus two ruled ports
+
+Upstream commits 201-261 after `83f9cc058`, the last of the round: after this batch the campaign is current
+to upstream's head `68d2bc00c` (re-fetched 2026-12-04, nothing newer). Standing owner ruling "All of them".
+Branch `campaign-b12` on `picco-layout` = `origin/main` `15979b052`, one commit per upstream commit with
+`(ported from upstream <sha>)`, by hand in upstream order. No `freeink-sdk` pointer move. One translation
+unit added (`lib/GfxRenderer/BmpStreamWriter.cpp`), so the simulator's iOS source list was regenerated:
+simulator branch `campaign-b12` `11a68d36` (153 firmware TUs, 27 simulator TUs). Not pushed.
+
+- **TAKEN (12):** `fdac1f9f9` shared streamed BMP writer (`59c4dbdff`); `3331d1896` converted sleep images
+  cleared when the source changes (`3aabff189`); `c92ee9ebc` DNS cache cleared in the TCP/IP context
+  (`fca7e70d2`; patched `NetworkManager.cpp` seen compiled); `b824acb78` frontlight off earlier before sleep
+  (`f27050e84`); `cf27f9e3c` washed-out 4-bit native BMP (`f17537863`); `1a9fdc10d` reuse the open EPUB
+  archive (`078827495`); `cdd0f3316` CJK and symbol interval presets (`c8a373dfa`; no catalog family uses
+  them yet); `f7e5e655d` soft hyphens stripped from TOC titles (`994fd17c7`; book.bin 14 -> 15; new case
+  `BookMetadataCacheToc.TitleIsStoredWithoutSoftHyphens`, fails on the old code); `68c22f144` GPOS overlays
+  the legacy kern table pair for pair in `fontconvert.py` (`b5ec22080`; no built-in source face has both
+  tables, checked with fontTools); `5b0c7c65f` only PairPos subtables read (`936b5ed44`); `4a5b7ce9e`
+  `pull_request` trigger for the format check (`ce5098e88`); `68d2bc00c` inert quick-return constant and
+  its strings removed (`a4a647552`).
+- **PARTIAL (5):** `9d8b021f3` `ScopedTempDir` only (`e1c8d027e`); `08d9d68de` truncated book.bin rejected
+  on load (`4af1483af`); `a2b0d48b0` the one Spanish string the fork has (`d6377c6a5`; the other 23 belong
+  to absent features); `4c36e7cc0` sleep image selection validates only the chosen image (`0d6fce46e`; the
+  onEnter white-clean move not taken, the fork has no clean there); `d4bc48688` `POST /api/settings` rejects
+  an over-long or NUL-carrying string with 400 (`d255a28d3`; note in `docs/webserver-endpoints.md`).
+- **RULED PORTS (2, owner 2026-12-04):** `072b6fc74` line spacing as a percentage of font size
+  (`68b7d7a64`): ramp 0%..+75% in seven steps, default +30% (the step that keeps the fork's old Normal pitch,
+  38 px on Edgar 14; upstream's default is +20%), saved as `lineHeight` (old key ignored, no migration), the
+  tight-spacing guard, section 90 -> 91, the booknotes layout fingerprint gains a version word; new suite
+  `TightLineSpacing` (`TheLastLinesInkStaysOnThePage` fails on the old clamp). `136c26553` license notices
+  (`ea9a1f6e7`): upstream's texts and notices, with `licenses/fonts.txt` rewritten for what this fork
+  distributes (built-in faces, every downloadable catalog family, Coelacanth, Heros Text Cut, the fallback
+  faces; nothing built from local outlines is named), hyphenation notices cut to English and Spanish,
+  `build_release_license.py` fitted to the fork's lib_deps and pinned SDK, and a new gate
+  `test/test_font_notices.py` run by `release-fonts.yml` (upstream's own list fails three of its five
+  cases here).
+- **ALREADY (4):** `bb7b65399` (fork `5b5bb4d05`); `20128df05` (the fork records a failed cover in recents,
+  `HomeActivity.cpp`, and has no Cover Grid or Loading popup); `bf5383c31` (per-family fallback chains,
+  `build-sd-fonts.py:55-124`); `1d34d57a8` (the fork streams its own manifest, `FontManifestParser.h`; its
+  SDK move is HELD below).
+- **SKIP (31):** fui header path: `8d758438b`, `ca1a8c1e5`, `f63fa849d`, `fed03d62d`. Plugins (ruling):
+  `428ce8ce7`, `d2b62a070`, `f97dfce70`. Dictionary (deleted): `a3178331d`, `dd86a5ec1`. Vector or embedded
+  fonts: `461dec258`, `d1fda4e6f`, `6b868235b`, `c84f63ed6`, `ced0c4466`. Library (ruled skip): `65bfafda2`,
+  `fb72db961`. CJK SD catalog, follow-ups of the `f8db833f1` SKIP ruling: `352877f1a`, `47a4e9e5d`.
+  KOReader sync and bookmarks (deleted): `589522ec5`. Absent here: `e9ef1c55c` (no entry-actions popup in
+  the fork's FileBrowserActivity), `177d06940` (no Paper Mono board), `39348bac6` (no `rawInputActive`),
+  `92e8714a3` (no `PageBorderBox`), `22ac5b74e` (no `TxtToHtml`), `d253e1f31` (no `web.css`), `4ad46a187`
+  (no toolbar overlay), `a71161f31` (OnePage C61 board; its HalMemory heap gate is a Picco candidate below).
+  SDK-only: `b1660ead3` (`98af62b` -> `de19f15`), `79ae14ff8` (`634a3f8` -> `995d9bd`). Upstream release
+  housekeeping: `4950aae29` (its multi-env RC workflow; the fork's is single-env), `cfc76112d` (upstream's
+  version bump).
+- **HELD (9), for the owner:**
+  - `7e1476442` shrink built-in font tables. Measured gain about 370 KB of flash on default (60 glyph
+    tables, 740,192 B, halved by compact records) plus about 175 KB of deduplicated interval and kern
+    tables; nothing on the Picco. Cost: a glyph API refactor across about 22 GfxRenderer call sites and the
+    fork's GlyphSource. Recommendation: its own task with a pixel-identical render check.
+  - `5c4e609c0` custom UI font setting. Gives an SD face for the UI; overlaps the fork's System font
+    setting and its built-in matrix. Recommendation: skip.
+  - `0527d0eab` autohint and heavier UI fonts. Ubuntu is absent here; the rest changes Noto Sans and the
+    1-bit threshold, a visual change that needs renders. Recommendation: skip the UI half; the empty TAB
+    glyph is a small optional piece.
+  - `a6be7fd06` TLS record reservation and download range. Needs SDK `e49d6b8` (not in pin `65c8bd8`).
+    Recommendation: take with that SDK pick.
+  - `d22703897` faster page rendering with PSRAM. Picco only; needs device timing. Recommendation: its own
+    task with a measured before/after on the Picco.
+  - `1fc308cb6`, `3393b179f` serial TAP/KEY/LIGHT hooks. KEY needs RemoteButtonInput (came with the skipped
+    Bluetooth page turner); upstream builds them only into dev envs. Recommendation: skip.
+  - `6e1b657e3` SDK `995d9bd` -> `ca8ac41` and `ee5e25ea8` SDK `de19f15` -> `ffbb9a2`: pointer moves over
+    unreviewed SDK history (OnePage fixes, OPDS login origin, X4/X4 Pro text AA speed, BLE connection
+    parameters). Recommendation: pick wanted SDK commits one at a time, as ruled for the display series.
+- **Picco candidates** (upstream work the fork's Picco port lacks; not taken by ruling): SDK `8bff3d2` wake
+  the touchscreen during init (in `6e1b657e3`'s range); SDK `74a36ef` AW32001 charger and `fe8d01f`/`5cc4da3`
+  (in `1d34d57a8`'s range); `0ca892a` + `a666c92` panel power-off and `523122e` popup scrolling (ruled TAKE,
+  separate SDK steps); the display series; `d22703897` PSRAM rendering; `a71161f31`'s HalMemory heap gate.
+- **Caches:** section 90 -> 92 (91 line spacing, 92 review fix); book.bin 14 -> 15; rows in
+  `docs/file-formats.md`.
+- **Adversarial review** (`docs/adversarial-review-2026-12-04-batch-12.md`): no critical or high. Fixed in
+  `1adad697b`: the guard after text measured ink minus the cap-ink trim (7 px short on Libre Franklin 14),
+  and the font notice gate let 11 families escape. Recorded, not fixed: `fontconvert.py` still sums GPOS
+  subtables where the SD converter keeps the first.
+- **Device behavior is UNCONFIRMED** for everything: line pitch and tight pages on a panel, sleep images,
+  frontlight timing, DNS, EPUB open speed, settings web API.
+- **Observation, not changed:** `lib/EpdFont/scripts/sd-fonts.yaml` already named one of the owner's
+  private families before this batch (pre-existing, outside this batch's scope); the new notices do not.
+
+Gates (final code tree `1adad697b`, this worktree): `pio run -e default` SUCCESS, RAM 59,708 B (18.2%),
+Flash 5,313,875 B (81.1%), against batch 11 RAM +80 B, Flash +1,758 B; `BleHidHost.cpp.o` built.
+`pio run -e picco` SUCCESS, RAM 72,104 B (22.0%), Flash 5,120,366 B (33.8%), against batch 11 RAM +72 B,
+Flash +956 B. `pio run -e simulator` SUCCESS. `tools/latency/gate.sh` OK (14 turns, 2 Home entries,
+2 Settings moves) after a fresh `.pio/build-sim` build (run it with zsh; under bash its path lookup
+fails). Host tests: 1086 of 1086 pass (`ctest -j4`); Python: `test/test_font_notices.py` 5 OK,
+`test/test_release_license.py` 4 OK. `build_release_license.py --env default` writes a 778 KB LICENSE.
 
 ### Backlog re-measured 2026-11-27: the campaign stopped after batch 5
 
