@@ -287,6 +287,9 @@ Successful response:
 Applied 2 setting(s)
 ```
 
+A string setting (`ligaturesOff`, `fontsOff`) longer than its buffer, or holding a NUL, fails the
+whole request with `400` before any setting changes, instead of being cut short.
+
 ## Font Management API
 
 ### `GET /api/fonts`
