@@ -34,6 +34,7 @@
 #include "util/DeviceId.h"
 #include "util/KeyStore.h"
 #include "util/TaskWatchdog.h"
+#include "util/UrlUtils.h"
 
 namespace {
 // Arduino's WebServer keeps the parsed request arguments allocated until the
@@ -296,6 +297,21 @@ void CrossPointWebServer::begin() {
   // are answered in handleNotFound().
   server->enableCORS(true);
 
+  // Redirect captive-portal checks to the home page so the OS opens it (see
+  // https://en.wikipedia.org/wiki/Captive_portal#Detection; upstream 4042e4548).
+  // This runs before the handlers because WebDAV claims every GET. Checks are
+  // GET or HEAD; other methods are never redirected, as their body is already
+  // handled by then. Host comes from the collected headers.
+  if (apMode) {
+    server->addMiddleware([](WebServer& s, Middleware::Callback next) {
+      const bool check = s.method() == HTTP_GET || s.method() == HTTP_HEAD;
+      if (!check || !UrlUtils::isForeignHost(s.header("Host").c_str())) return next();
+      s.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
+      s.send(302, "text/plain", "");
+      return true;
+    });
+  }
+
   // Setup routes
   LOG_DBG("WEB", "Setting up routes...");
   server->on("/", HTTP_GET, [this] { handleRoot(); });
@@ -349,8 +365,10 @@ void CrossPointWebServer::begin() {
   // If-None-Match is collected so the static-page handlers can answer conditional GETs with 304
   // Content-Type is collected for POST /api/keys, which takes JSON only.
   // Transfer-Encoding is collected so a chunked PUT can be refused (WebDAVHandler::raw).
-  const char* collectedHeaders[] = {"Depth",         "Destination",  "Overwrite",        "If", "Lock-Token", "Timeout",
-                                    "If-None-Match", "Content-Type", "Transfer-Encoding"};
+  // Host for the captive-portal check (upstream 4042e4548).
+  const char* collectedHeaders[] = {
+      "Depth",         "Destination",  "Overwrite",         "If",  "Lock-Token", "Timeout",
+      "If-None-Match", "Content-Type", "Transfer-Encoding", "Host"};
   server->collectHeaders(collectedHeaders, sizeof(collectedHeaders) / sizeof(collectedHeaders[0]));
   // Raw new (nothrow) on purpose: WebServer takes ownership and deletes it when
   // the server stops, so a unique_ptr here would double-free. Without WebDAV the
@@ -630,15 +648,6 @@ void CrossPointWebServer::handleNotFound() const {
       return;
     }
     server->send(204, "text/plain", "");
-    return;
-  }
-
-  // in AP mode, redirect unmatched browser/captive-portal requests to "/" so the OS auto-opens the browser
-  // API requests (/api/*) still return 404 so XHR errors surface correctly
-  // see https://en.wikipedia.org/wiki/Captive_portal#Detection
-  if (apMode && !server->uri().startsWith("/api/")) {
-    server->sendHeader("Location", "/", true);
-    server->send(302, "text/plain", "");
     return;
   }
 
