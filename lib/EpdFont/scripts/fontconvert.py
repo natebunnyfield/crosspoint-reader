@@ -874,12 +874,17 @@ def extract_kerning_fonttools(font_path, codepoints, ppem, pnum_subs=None):
                 # Unwrap Extension (lookup type 9) wrappers
                 if lookup.LookupType == 9 and hasattr(st, 'ExtSubTable'):
                     actual = st.ExtSubTable
-                if hasattr(actual, 'Format'):
+                # Only PairPos (type 2) subtables have the shape the extractor
+                # reads; skip other lookup types reachable through 'kern'
+                # (upstream 5b0c7c65f).
+                effective_type = getattr(st, 'ExtensionLookupType', lookup.LookupType)
+                if effective_type == 2 and hasattr(actual, 'Format'):
                     _extract_pairpos_subtable(actual, glyph_to_cp, gpos_kern)
 
     font.close()
 
-    # GPOS supersedes the legacy table pair-for-pair; legacy-only pairs remain.
+    # GPOS supersedes the legacy table pair-for-pair; legacy-only pairs remain,
+    # so a font whose GPOS kerning is contextual-only keeps its legacy kerning.
     raw_kern.update(gpos_kern)
 
     # Scale design-unit kerning values to 4.4 fixed-point pixels.
