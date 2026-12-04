@@ -186,6 +186,19 @@ TEST_F(CssParserTest, CanonicalCacheRoundTripPreservesStyles) {
   EXPECT_FLOAT_EQ(paragraph.marginTop.value, 2.0f);
 }
 
+TEST_F(CssParserTest, InheritSurvivesTheCacheRoundTrip) {
+  CssParser writer(cachePath());
+  ASSERT_EQ(loadCss(writer, ".keep { font-weight: inherit; font-style: INHERIT; }\n"), CssParser::ParseResult::Complete);
+  EXPECT_EQ(writer.resolveStyle("span", "keep").fontWeight, CssFontWeight::Inherit);
+  ASSERT_TRUE(writer.saveToCache(true));
+  CssParser reader(cachePath());
+  ASSERT_EQ(reader.loadFromCache(), CssParser::CacheLoadResult::Complete);
+  const CssStyle keep = reader.resolveStyle("span", "keep");
+  EXPECT_TRUE(keep.hasFontWeight());
+  EXPECT_EQ(keep.fontWeight, CssFontWeight::Inherit);
+  EXPECT_EQ(keep.fontStyle, CssFontStyle::Inherit);
+}
+
 TEST_F(CssParserTest, PartialCacheIsValidatedDuringInspection) {
   CssParser writer(cachePath());
   ASSERT_EQ(loadCss(writer, ".a { font-weight: bold; }\n"), CssParser::ParseResult::Complete);

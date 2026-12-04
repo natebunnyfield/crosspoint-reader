@@ -60,10 +60,12 @@ struct CssLength {
 };
 
 // Font style options matching CSS font-style property
-enum class CssFontStyle : uint8_t { Normal = 0, Italic = 1 };
+// Inherit (upstream 1bd323ddb) is a cascade value only: ChapterHtmlSlimParser
+// resolves it against the parent before the element changes the active style.
+enum class CssFontStyle : uint8_t { Normal = 0, Italic = 1, Inherit = 2 };
 
 // Font weight options - CSS supports 100-900, we simplify to normal/bold
-enum class CssFontWeight : uint8_t { Normal = 0, Bold = 1 };
+enum class CssFontWeight : uint8_t { Normal = 0, Bold = 1, Inherit = 2 };
 
 // Text decoration options. Values are bit flags so CSS can combine multiple line decorations.
 enum class CssTextDecoration : uint8_t { None = 0, Underline = 1, LineThrough = 2 };

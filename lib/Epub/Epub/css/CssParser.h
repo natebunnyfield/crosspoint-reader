@@ -66,7 +66,10 @@ class CssParser {
   // Upstream numbered that layout 10, which this fork had already spent.
   // v12 (2026-11-08): upstream 2b2ba72f0. `list-style-type` is parsed (one more
   // wire byte and defined bit 18), so a v11 rule set lacks it.
-  static constexpr uint8_t CSS_CACHE_VERSION = 12;
+  // v13 (2026-12-03): upstream 1bd323ddb. `font-weight: inherit` and
+  // `font-style: inherit` are stored as Inherit (wire value 2) instead of
+  // Normal, so a v12 rule set holds the old reading.
+  static constexpr uint8_t CSS_CACHE_VERSION = 13;
 
   explicit CssParser(std::string cachePath) : cachePath(std::move(cachePath)) {}
   ~CssParser() = default;

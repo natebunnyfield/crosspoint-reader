@@ -110,6 +110,7 @@ class Gfx {
 struct Line {
   std::string text;
   int x;
+  std::string styles;  // one char per word: B bold, I italic, X both, - neither
 };
 using PageLines = std::vector<Line>;
 
@@ -153,11 +154,15 @@ std::vector<PageLines> layout(const std::string& bodyHtml, const CssParser* css 
           if (!line || !line->getBlock()) continue;
           const TextBlock& block = *line->getBlock();
           std::string text;
+          std::string styles;
           for (uint16_t i = 0; i < block.wordCount(); i++) {
             if (!text.empty()) text += ' ';
             text += block.wordText(i);
+            const bool b = (block.wordStyle(i) & EpdFontFamily::BOLD) != 0;
+            const bool it = (block.wordStyle(i) & EpdFontFamily::ITALIC) != 0;
+            styles += b && it ? 'X' : b ? 'B' : it ? 'I' : '-';
           }
-          lines.push_back({std::move(text), line->xPos});
+          lines.push_back({std::move(text), line->xPos, std::move(styles)});
         }
         pages.push_back(std::move(lines));
       },
@@ -678,4 +683,29 @@ TEST(TextBeforeABlock, NestedBlockAndHeading) {
     ASSERT_NE(one, nullptr) << html;
     EXPECT_FALSE(contains(one->text, "betatwo")) << html << ": " << one->text;
   }
+}
+
+// --- Explicit CSS inheritance (upstream 1bd323ddb) --------------------------
+//
+// "font-weight: inherit" / "font-style: inherit" read as normal, so a common
+// CSS reset stripped a parent's emphasis.
+
+TEST(CssInherit, ExplicitInheritKeepsTheParentsEmphasis) {
+  const LoadedCss css(
+      ".strong { font-weight: bold; font-style: italic; }\n"
+      ".keep { font-weight: inherit; font-style: inherit; }\n");
+  const auto lines = allLines(layout(
+      "<p class=\"strong\">deltafour <span class=\"keep\">alphaone</span></p>"
+      "<div class=\"strong\"><p class=\"keep\">betatwo</p></div>"
+      "<p><span class=\"keep\">gammathree</span></p>",
+      css.get()));
+  for (const char* word : {"alphaone", "betatwo"}) {
+    const Line* l = find(lines, word);
+    ASSERT_NE(l, nullptr) << word;
+    EXPECT_EQ(l->styles.find('-'), std::string::npos) << word << " lost the parent's emphasis: " << l->styles;
+    EXPECT_EQ(l->styles.back(), 'X') << word << ": " << l->styles;
+  }
+  const Line* none = find(lines, "gammathree");
+  ASSERT_NE(none, nullptr);
+  EXPECT_EQ(none->styles, "-") << "inherit from an unstyled parent is normal";
 }

@@ -350,7 +350,10 @@ namespace {
 // v85: upstream 089e7ae5f (#4030). Text that runs straight into a block or heading
 // start ("two<div>three") is flushed into its own block before the new one opens;
 // it used to join the new block's first word ("twothree"). Binary layout unchanged.
-constexpr uint8_t SECTION_FILE_VERSION = 85;
+// v86: upstream 1bd323ddb (#4072). "font-weight: inherit" and "font-style: inherit"
+// keep the parent's bold and italic instead of reading as normal; paired with CSS
+// cache v13. Words that regain emphasis change width; binary layout unchanged.
+constexpr uint8_t SECTION_FILE_VERSION = 86;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
