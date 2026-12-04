@@ -128,8 +128,8 @@ separate X3 target. `sticky` is ESP32-S3 — a different MCU family, not an
 alternative X3 build.
 
 **Overriding the version string.** `scripts/git_branch.py` force-injects
-`CROSSPOINT_VERSION` for `-e default` only, so adding your own
-`-DCROSSPOINT_VERSION` there collides ("macro redefined"), and the shell-escaped
+`CROSSPOINT_VERSION` for `-e default`, `sticky` and `picco` (the latter two since
+upstream 57bdfb85e, batch 11), so adding your own `-DCROSSPOINT_VERSION` there collides ("macro redefined"), and the shell-escaped
 quotes usually arrive mangled and break the build outright. Use the mechanism
 that already exists instead:
 ```bash

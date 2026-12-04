@@ -387,6 +387,7 @@ Gates: `pio run -e default` (X4) SUCCESS, RAM 59,628 B (18.2%), Flash 4,881,821 
 | 8 | `f2120a3f8`..`ddadc36f0` (50) | 11 (`7365c1acd` `75c1c8343` `089e7ae5f` `696fcc5c0` `cac12269c` `1bd323ddb` `130560437` `19985520b` `2a8c1ec55` `30ca03df6` `ddadc36f0`) | 2 (`e852510ff` save path only; `e78f09fd1` en/es only) | ALREADY 5; SKIP 26 (incl. upstream Picco `261726f61` `49b84fdc1`, candidates listed); HELD 6 (BLE page turner x2 (ruled SKIP 2026-12-03), NotoSerif to SD (ruled SKIP 2026-12-03), static GIF (ruled SKIP 2026-12-03), sleep overlay, epub rendering). Caches: section 83 -> 86, CSS 12 -> 13 | (not pushed) |
 | 9 | `b912e0009`..`10709120e` (50) | 9 (`b912e0009` `f8936ba67` `3e2af4878` `c6a2e3113` `8b2ba5e9f` `4663d1774` `9c3fbdd15` `daf0c1774` `31dc683f9`) | 2 (`83df537d1` kern-safe early exit only; `c1d99e569` exact-length check only) | ALREADY 5; SKIP 30 (incl. upstream Picco `fb2a8a8f1` `8f4d035cb`, candidates listed); HELD 4 (font registry paths, B/W images, line spacing percent, scaled sleep images). Caches: section 86 -> 88 | (not pushed) |
 | 10 | `6b863e485`..`1d3536f06` (50) + 3 ruled ports | 4 (`4042e4548` `ad53eb645` `91e9efc37` `1d3536f06`; plus ruled `51089beb2` `5d1142c18` `60d3c8bbd` (scaling half)) | 3 (`057e16a45` minify only; `42d58daaa` Spanish only; `2ec01c966` no plugin-job pool) | ALREADY 4; SKIP 37 (incl. plugins x13); HELD 2 (`37138937b` SDK bump, `136c26553` license notices). Simulator stubs on its `campaign-b10`. Caches: section 88 -> 89 | (not pushed) |
+| 11 | `818a15400`..`4084e3afe` (50) | 4 (`4da7bb900` `4b6fdece1` `3a5bfac37` `57bdfb85e`) | 5 (`9d76fc7b9` PROPFIND 403 only; `3c42dfdef` live hunks; `82e2ab0c1` finalizeBuild release only; `82bd44e48` clean files only; `9ac347573` onExit only) | ALREADY 5; SKIP 31; follow-ups `6658bf6e3` `b0a1206c6` (review); HELD 5 (`f8db833f1` CJK font, `20c086117` OptionPopup scroll needs SDK, `5058eb436` `6e7caa222` SDK display series, `472021cb7` Indic shaping). Caches: section 89 -> 90 | (not pushed) |
 
 
 ### FUI port (`9e3cea2e5`), 2026-11-08
@@ -1311,6 +1312,97 @@ Gates (final tree, this worktree): `pio run -e default` SUCCESS, RAM 59,628 B (1
 `campaign-b10`). `tools/latency/gate.sh` OK (14 turns, 2 Home entries, 2 Settings moves) on a fresh
 `.pio/build-sim` build. Host tests: 1069 of 1069 pass. Against batch 9: RAM -296 B (default) / -312 B (Picco),
 Flash -2,294 B / -1,884 B. `platformio.ini` changed, so every env rebuilt once.
+
+### Batch 11 (2026-12-04): `818a15400`..`4084e3afe`, 50 commits
+
+Upstream commits 151-200 after `83f9cc058`. Standing owner ruling "All of them". Branch `campaign-b11` on
+`origin/main` `691276356` (via `picco-layout`), one commit per upstream commit with `(ported from upstream
+<sha>)`, hand-ported in upstream order; `git cherry` showed no commit already applied, and each was probed
+with an empty `cherry-pick --no-commit`. No `freeink-sdk` pointer move. No translation unit added, removed
+or renamed, so no simulator branch or iOS source-list change. Not pushed.
+
+- **TAKEN (4):** `4da7bb900` Home cover rebuilt from the OPF when the book cache is gone (fork `0b6fab10b`;
+  `Epub::generateThumbBmpFromSource`); `4b6fdece1` headings never hyphenate (fork `720bebf95`; the fork's
+  `linebreak::` mode byte is forced to whole words inside h1-h6; section 89 -> 90; new case
+  `HeadingHyphenation.AHeadingKeepsItsWordsWholeAndTheNextParagraphHyphenates`, fails on the old code);
+  `3a5bfac37` Show File Extensions toggle (fork `8c35e4c2a`; flat Settings, System, after Keyboard, default
+  on; `FIXED_ENTRY_COUNT` 20 -> 21; English and Spanish strings; USER_GUIDE 3.3); `57bdfb85e` branch-and-hash
+  version for picco and sticky (fork `66a37acd3`; seen in the picco build's app descriptor,
+  `1.5.34-BD-dev-campaign-b11-<sha>`; `picco-gh_release` keeps its literal).
+- **PARTIAL (5):**
+  - `9d76fc7b9` (fork `b05c5632f`): PROPFIND answers 403 on protected paths. Not taken: the credential-file
+    block, which contradicts fork `75573489e` (dot-paths open to WebDAV for card mirroring); the fork's
+    `FsHelpers::cardName` already trims names as SdFat does.
+  - `3c42dfdef` misc fixes (fork `81ee6981e`): exact href match beats a filename-only one; ruby vector sized
+    only for ruby blocks; BMP palette read after the real DIB header (new case
+    `BmpToBmpTest.AV5HeaderedPaletteIsReadAfterTheHeader`, fails on the old code); a combining mark the font
+    lacks is skipped (three draw paths); `drawImage` origin off by one; bottom-up BMPs that start below the
+    screen keep reading; text-reference jump only with no saved progress; progress re-saved on estimate
+    change, not every render; WebDAV PUT close failure keeps the original, COPY read error fails, COPY over a
+    book clears its cache. Already here: ZipFile -1 read, file browser basepath, Home double render. Not
+    taken: status bar, idle prewarm, `findAnchorDuringBuild` (the fork reads the partial's on-disk anchor
+    map on purpose), image layoutOom, Display Refresh (removed again by `4921b9040`), KOReader, OPDS,
+    Library, font downloader, dictionary.
+  - `82e2ab0c1` (fork `1d14ff1d2`): `Section::finalizeBuild` releases the SD font caches; upstream's
+    `SdCardFontTest.ReleasedLayoutCachesRewarmWithoutChangingFontMetrics` ported (passes on old code too; it
+    pins that release + re-warm keeps metrics). Idle-prewarm power lock and overlay snapshot absent.
+  - `82bd44e48` unused code (fork `adbcce438`): only files that applied cleanly, minus five symbols the fork
+    still calls (`Page::getImageBoundingBox`, `CrossPointWebServer::getPort`, `OtaUpdater::getOtaSize`,
+    `Xtc::getPath`, const `SdCardFont::styleData`), found by building. 260 lines gone. Conflicted files and
+    deleted-subsystem paths not taken.
+  - `9ac347573` (fork `5a770189a`): `ReaderActivity::onExit` remembers a book whose first page rendered after
+    the last loop. Not taken: KOReader hunk; the ActivityManager guard (Bluetooth shutdown deferral, absent:
+    the fork drains pending transitions before the activity loop).
+- **ALREADY (5):** `6c18b7a18` (HAVE_MAX_FRAGMENT from `9d2f234e1`; handleFetch is plugin code),
+  `a4f64a3b6` (empty probe; fork `63a999222`), `4921b9040` (the fork never had Display Refresh), `b6b7a6c1f`
+  (the fork's `scripts/app_only_upload.py` already fixes #4248), `209cb53a7` (fork `468af6bde`).
+- **SKIP (31):** Library index / Recent tab (ruled skip): `818a15400`, `8df647a76`. Dictionary, clipping,
+  links (deleted): `86bde44ff`, `36bd50d08` (PageLink absent), `7f04359f6`, `19a36edf7`. KOReader / clipping:
+  `fd4dbe41b`, `4084e3afe`. OPDS: `bd37da654`, `0333cbbe4`, `d9c3a3935`. Plugins: `b32f907e5`, `7b85dd29f`.
+  TTF fonts: `d836ed4cf`, `36b9430ef`. Status bar: `4085981b4`, `ba04ca5c7`. SDK-only: `7a67cddb3` (eego),
+  `ddd3b1d8e` (font downloads). eego only: `b9c234731`, `8ee47c4db` (also About, absent). Cover grid needing
+  the PSRAM theme: `8276d518b`. Controls groups, X4 Pro double-click and home key (the fork pins
+  `shortPwrBtn`): `22c862002` and its follow-up `1f60c80d5`. Toolbar absent: `e97d992ce`. Screenshot absent:
+  `fa17b9ca7`. Serves the held pioarduino 55.03.311 bump (the fork is on 55.03.37): `622e5de95`. Upstream PR
+  CI: `a22ac4af8`. X4 Pro PowerButtonInput plus SDK: `867a1210a`. No chapter_html_slim_parser suite here:
+  `490813ff4`. Ubuntu font deleted: `f8a6f5cea`.
+- **HELD (5), for the owner:**
+  - `f8db833f1` Japanese NotoSansCJKJP in `sd-fonts.yaml`. Gives Japanese books a downloadable face; costs a
+    large SD family on a two-language fork's curated list. Held with batch 4's unruled `1f9523eb4`;
+    recommendation: skip.
+  - `20c086117` OptionPopup scrolling. Gives long option lists a scrollable window, useful on the Picco's
+    small screen; needs SDK `523122e` (not in pin `65c8bd8`), so an SDK pointer move. Recommendation:
+    cherry-pick `523122e` onto the fork's SDK branch, then port (the FileBrowser home-key hunk stays out).
+  - `5058eb436`, `6e7caa222` the SDK display series (Picco image rendering, ghosting, night mode, speed,
+    full-tone images, panel name). Gives the upstream Picco display work; costs a pointer move to SDK
+    `a8acebf`/`634a3f8` over unreviewed history (`a151950`, `07bcb25`, `7ca5f5c`, `91a5c2d`, `a2c9dcb`,
+    `634a3f8`), each needing a device check. Recommendation: pick the Picco commits one by one onto the fork
+    SDK with a device check, not the whole bump.
+  - `472021cb7` Indic shaping without HarfBuzz. Gives Devanagari and related scripts; costs ~13k lines, a new
+    `lib/OtShaper`, shaping blobs in SD fonts, file-format changes and licenses. Recommendation: skip.
+- **Picco candidates** (upstream SDK work the fork's port lacks; not taken by ruling): `df3f41e` dark AA
+  pixels on the SE0400NQW47; `07567ed` finish SD saves before sleep and USB transfer; `5793627`/`fcadb76`
+  hold-release order; `77ae8c7` light-gray LUT timing; `10b7ae5` display transfer speed; the display series
+  above; the panel-name About row from `6e7caa222` (no About screen here).
+- **Still HELD from earlier batches:** `0305aaa67`, `072b6fc74`, `37138937b`, `136c26553`; nothing in this
+  range serves them.
+- **Caches:** section 89 -> 90 (row in `docs/file-formats.md`); CSS and book.bin unchanged.
+- **Adversarial review** (`docs/adversarial-review-2026-12-04-batch-11.md`): the reviewer reported all nine
+  areas clean, thinly. The porter's follow-up found two: `addDialogCancelOk` removed while the
+  never-included `UiSliderDialog.h` still calls it (MEDIUM, fixed `6658bf6e3`), and three declarations left
+  without definitions because their headers conflicted (LOW, fixed `b0a1206c6`).
+- **Device behavior is UNCONFIRMED** for everything: covers, heading breaks on a panel, BMP palettes,
+  WebDAV clients, heap after a build (not measured).
+
+Gates (final tree `b0a1206c6`, this worktree): `pio run -e default` SUCCESS, RAM 59,628 B (18.2%), Flash
+5,312,117 B (81.1%); `BleHidHost.cpp.o` built (525,648 B, 46 nimble entries in its `.d`). `pio run -e picco`
+SUCCESS, RAM 72,032 B (22.0%), Flash 5,119,410 B (33.8%); its app descriptor reads
+`1.5.34-BD-dev-campaign-b11-b0a1206c6`. Against batch 10: RAM +0 B (default) / +8 B (Picco), Flash +802 B /
++1,788 B. `pio run -e simulator` SUCCESS. `tools/latency/gate.sh` OK (14 turns, 2 Home entries, 2 Settings
+moves) on a fresh `.pio/build-sim` build of `5a770189a` (the two later commits touch headers only, nothing
+they change is instantiated). Host tests: 1072 of 1072 pass (two new cases); `LineBreakQuality.TotalFitCostsASmallMultipleOfGreedy`,
+a timing case, failed once under `ctest -j6` load and passed alone and at `-j4`. `platformio.ini` changed,
+so every env rebuilt in full.
 
 ### Backlog re-measured 2026-11-27: the campaign stopped after batch 5
 
