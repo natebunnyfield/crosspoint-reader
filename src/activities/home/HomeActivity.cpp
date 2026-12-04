@@ -470,7 +470,10 @@ void HomeActivity::render(RenderLock&&) {
   renderer.clearScreen();
   // Only the cover page owns that region of the framebuffer; restoring the
   // snapshot while the menu page is up would blit stale covers under the rows.
-  bool bufferRestored = showCovers && coverBufferStored && restoreCoverBuffer();
+  // Nor while the covers are due a redraw (coverRendered false after a thumbnail
+  // was regenerated): the snapshot holds the old pixels, and a new cover drawn
+  // over them can leave some showing (upstream 696fcc5c0).
+  bool bufferRestored = showCovers && coverRendered && coverBufferStored && restoreCoverBuffer();
 
   // Band spans topPadding..homeTopPadding: the cover tile starts at the fixed
   // homeTopPadding, so the height must shrink by topPadding or the band sinks
