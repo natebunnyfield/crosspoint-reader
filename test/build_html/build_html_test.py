@@ -25,52 +25,45 @@ check_inline_scripts = m["check_inline_scripts"]
 
 
 class MinifyJs(unittest.TestCase):
-    def test_comments_and_blank_lines_go(self):
-        self.assertEqual(minify_js("let a = 1;\n\n  // note\nlet b = 2; // kept\n"),
-                         "let a = 1;\nlet b = 2; // kept\n")
+    """rjsmin since upstream 057e16a45: comments go, literal contents stay, and the
+    two patterns rjsmin corrupts stop the build instead."""
 
-    def test_template_literal_lines_stay(self):
-        js = "const css = `body {\n  margin: 0;\n\n  // part of the string\n}`;\n\n// gone\nf();\n"
-        self.assertEqual(minify_js(js), js.replace("\n\n// gone\n", "\n"))
+    def js(self, src):
+        return minify_js(src, "page")
 
-    def test_nested_template_lines_stay(self):
-        js = "x = `a ${list.map(i => { return `b\n\n${i}`; })}\n\n// c`;\n// gone\n"
-        self.assertEqual(minify_js(js), js.replace("// gone\n", ""))
+    def test_comments_go(self):
+        out = self.js("let a = 1;\n\n  // note\nlet b = 2; /* block */ // trailing\n")
+        self.assertNotIn("note", out)
+        self.assertNotIn("block", out)
+        self.assertNotIn("trailing", out)
+        self.assertIn("let b=2", out)
 
-    def test_code_inside_a_substitution_is_still_code(self):
-        self.assertEqual(minify_js("x = `a ${f(\n// note\n1)} b`;\n"), "x = `a ${f(\n1)} b`;\n")
+    def test_template_literal_contents_stay(self):
+        lit = "`body {\n  margin: 0;\n\n  // part of the string\n}`"
+        self.assertIn(lit, self.js("const css = " + lit + ";\n// gone\nf();\n"))
 
-    def test_continued_string_lines_stay(self):
-        js = "x = 'a\\\n\\\n// b';\n"
-        self.assertEqual(minify_js(js), js)
+    def test_string_and_regex_contents_stay(self):
+        out = self.js("s = 'a // b'; t = \"/* c */\"; r = /[`/]/g;\n")
+        for part in ["'a // b'", '"/* c */"', "/[`/]/g"]:
+            self.assertIn(part, out)
 
-    def test_backtick_in_comment_string_or_regex_opens_nothing(self):
-        for line in ["// a ` b", "/* a ` b */", "s = \"`\";", "s = 'it\\'s `';", "r = /[`/]/g;", "return /`/;"]:
-            self.assertEqual(minify_js(line + "\n\n// gone\nf();\n").count("gone"), 0, line)
+    def test_division_after_a_keyword_named_property(self):
+        self.assertIn("a.in/2", self.js("x = a.in / 2;\n"))
 
-    def test_division_is_not_a_regex(self):
-        self.assertEqual(minify_js("x = a / b; y = `1\n\n2` / c;\n\n"), "x = a / b; y = `1\n\n2` / c;\n")
-
-    def test_operands_before_a_slash(self):
-        for js in ["x = i++ / 2; s = `a\n\n// b`;\n",
-                   "x = i++ / 2, s = `x\n\n// keep\n`;\ny = i-- / 2, t = 'a`';\n",
-                   "x = a.in / 2; s = `k\n\nb`;\n",
-                   "if (a) /`/.test(b);\ns = `k\n\n// b`;\nif (a) /'/.test(b);\n",
-                   "x = f(a) / 2; s = `k\n\nb` / 2;\n"]:
-            self.assertEqual(minify_js(js), js)
-
-    def test_the_line_closing_a_block_comment_stays(self):
-        self.assertEqual(minify_js("/*\n// */\nf();\n"), "/*\n// */\nf();\n")
-
-    def test_a_literal_it_cannot_close_stops_the_build(self):
+    def test_a_nested_template_literal_stops_the_build(self):
         with self.assertRaises(SystemExit):
-            minify_js("x = `a\n")
+            self.js("x = `a ${b ? `c` : ''}`;\n")
+
+    def test_a_regex_after_an_arrow_stops_the_build_until_parenthesized(self):
+        with self.assertRaises(SystemExit):
+            self.js("f(x => /re/.test(x));\n")
+        self.assertIn("(/re/)", self.js("f(x => (/re/).test(x));\n"))
 
 
 @unittest.skipUnless(shutil.which("node"), "node not found")
 class Gate(unittest.TestCase):
     def page(self, js):
-        check_inline_scripts("page", minify_html(f"<html><script>{js}</script></html>"))
+        check_inline_scripts("page", minify_html(f"<html><script>{js}</script></html>", "page"))
 
     def test_accepts_a_classic_script(self):
         self.page("async function f() { await g(); return 1; }\nf();")

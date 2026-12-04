@@ -6,8 +6,11 @@ import shutil
 import subprocess
 import sys
 
-# PlatformIO runs this from the project root without __file__.
-sys.path.insert(0, os.path.abspath(os.path.join("scripts", "vendor")))
+# PlatformIO runs this from the project root without __file__; the host test
+# (test/build_html) runs it by path from an empty directory, where it has one.
+_VENDOR = (os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor") if "__file__" in globals()
+           else os.path.abspath(os.path.join("scripts", "vendor")))
+sys.path.insert(0, _VENDOR)
 from rcssmin import cssmin  # noqa: E402
 from rjsmin import jsmin  # noqa: E402
 
