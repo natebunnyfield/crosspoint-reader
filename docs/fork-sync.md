@@ -347,6 +347,7 @@ Gates: `pio run -e default` (X4) SUCCESS, RAM 59,628 B (18.2%), Flash 4,881,821 
 | 5 | `123f3760e`..`fca8f55f5` (50) | 6 (`f64ba736a` `3555ff556` `3f874f847` `f4b4ff06c` `8e10f51df` `04ca1d53c`) | 3 (`652ae0d83` OPF metadata fix only; `92ef5707a` grey bins only; `3f70f5dfc` MEM gate only) | ALREADY 8; SKIP 18; RULED SKIP 1 (`aaf683798`); HELD 14 (9 owner questions). Plus six fixes from the adversarial review. Caches: section 77 -> 78, book.bin 13 -> 14 | (this push) |
 | 6 | `0f01106ad`..`8e30a699a` (50) | 8 (`f03d7f4db` `1d61100f9` `a70ade72e` `794ac97f4` `637ad4a5e` `457f64c69` `e2dfdeaf9` `fc4feed7e`) | 7 (`6410894cd` Spanish key only; `a09460975` list captures; `10cb2c3b2` predicate only; `56c677f68` probe loan; `f1d0af1af` 4 of 5 bugs; `ce9f5c28e` already; `e9245489f` patch 0001 already) | ALREADY 12; SKIP 8; RULED SKIP 8 (plugins x4, links x4); HELD 6 questions, not yet asked. Caches: section 79 -> 80 | (this push) |
 | 7 | `50823ffa1`..`83f9cc058` (50) | 5 (`bb855ef93` `0a9077722` `aad48b40d` `d5693c321` `9dfa92ba2`; plus `7394e40fa` RULED TAKE 2026-11-28, and a read-aloud fix from the adversarial review) | 0 | ALREADY 5 (incl. `93a14afd9`, found already in the SDK pin); SKIP 31 (incl. `bbb45c39a`, dropped after review F1); NOT PORTED 2 (`fdf5f76c0`+`28971493d`, needs a heap measurement and the `unloadAll` fix; `9610da702`, needs a human look and a heap soak); the four HELD questions ruled 2026-11-28: `15503ac34` + `6d649b66f` TAKE (branch `campaign-b7b`), `d7fcc7cec` `5789260cd` `ba39565ce` SKIP. SDK pointer 119f3ed -> 65c8bd8 (one cherry-pick, branch `campaign-b7`, unpushed). Caches: section 80 -> 83 | (this push) |
+| 8 | `f2120a3f8`..`ddadc36f0` (50) | 11 (`7365c1acd` `75c1c8343` `089e7ae5f` `696fcc5c0` `cac12269c` `1bd323ddb` `130560437` `19985520b` `2a8c1ec55` `30ca03df6` `ddadc36f0`) | 2 (`e852510ff` save path only; `e78f09fd1` en/es only) | ALREADY 5; SKIP 26 (incl. upstream Picco `261726f61` `49b84fdc1`, candidates listed); HELD 6 (BLE page turner x2, NotoSerif to SD, static GIF, sleep overlay, epub rendering). Caches: section 83 -> 86, CSS 12 -> 13 | (not pushed) |
 
 
 ### FUI port (`9e3cea2e5`), 2026-11-08
@@ -986,6 +987,104 @@ Compile-only release check: `CROSSPOINT_ALLOW_MISSING_EDITOR_FACES=1 pio run -e 
 Flash 4,842,867 B; the override is only because this worktree lacks the licensed editor fonts, and that binary is
 NOT for shipping.
 
+
+### Batch 8 (2026-12-03): `f2120a3f8`..`ddadc36f0`, 50 commits
+
+Upstream commits 1-50 after `83f9cc058`. Standing owner ruling "All of them". Branch `campaign-b8` on
+`origin/main` `a4300771c` (via `picco-layout`), one commit per upstream commit with `(ported from upstream
+<sha>)`, every one ported by hand and checked with `git cherry` plus an empty `cherry-pick --no-commit`
+probe. No `freeink-sdk` pointer move; no simulator change. Not pushed.
+
+- **TAKEN (11):**
+  - `7365c1acd` cumulative spine sizes stay in book.bin (fork `bc9ce9a78`): a 32-entry window with a mutex
+    replaces the whole-book vector. New host suite `test/book_metadata_cache` (its heap test fails on the old
+    code, 20,000 B against 1,144 B). `getSpineIndexForSize`, jump-to-percent and ProgressMapper not taken (no
+    callers in the fork). book.bin layout unchanged.
+  - `75c1c8343` CSS styles apply under low memory (fork `3b2b03a3a`), section 83 -> 84.
+  - `089e7ae5f` flush a pending word before a block opens (fork `4dc272bf3`), section 84 -> 85; two
+    `TextBeforeABlock` cases (fail on the old code: "alphaonebetatwo").
+  - `696fcc5c0` no stale Home cover pixels (fork `8b038bd72`).
+  - `cac12269c` ActivityManager ctor and dtor out of line (fork `bcfd8e4d1`); `HomeActivity::onSelectBook`
+    renamed `onRecentBookSelected`; the `activity_input` harness defines the two as well.
+  - `1bd323ddb` `font-weight: inherit` / `font-style: inherit` (fork `cc52a82d0`): Inherit is wire value 2,
+    resolved in `startElement` after the cascade. CSS cache 12 -> 13, section 85 -> 86. `CssInherit` case
+    (fails on the old code: "alphaone lost the parent's emphasis") and a cache round trip.
+  - `130560437` settings list not resident (fork `41e40cf7f`): the builder is a template over its sink;
+    `getBaseSettingsList()` builds a vector, `forEachBaseSetting()` visits one entry at a time for
+    `toJson`/`fromJson`. The FIXED_ENTRY_COUNT log check now runs on every build of the list. The device
+    build caught a sink that refused lvalues; fixed in the same commit (review B1).
+  - `19985520b` SD font registry drops its 128-family reserve (fork `4723236d8`): new `shrinkToFit()` in
+    `lib/Memory/Memory.h`. The book.bin `shrink_to_fit` removal went with `ddadc36f0`.
+  - `2a8c1ec55` cache-clear warning inside the dialog (fork `6e8ce5380`) through `OptionPopup::setInfoLines`;
+    the fork's leave-on-any-close is kept. `git cherry` calls it present by patch id: it was picked and
+    reverted in an earlier sync, so it is not ALREADY.
+  - `30ca03df6` `XML_CONTEXT_BYTES=0` (fork `9bea485d3`) in both ini blocks, the seven host suites that build
+    expat and the guide. The simulator's iOS source list still says 1024 until its next regeneration.
+  - `ddadc36f0` spine href index freed after the TOC pass (fork `d6342966c`), with the linear-scan fallback
+    on OOM; the fork's verifying lookup unchanged.
+- **PARTIAL (2):** `e852510ff` (fork `9e799baef`): only the save path that stops copying the list; the
+  Text-panel font-size crash it fixes is in a panel the fork does not have. `e78f09fd1` (fork `8536f593c`):
+  `STR_DELETE_ITEM_CONFIRM` and `STR_SET_SLEEP_COVER_CONFIRM` in english and spanish only, at File Browser,
+  File Manager and the image viewer.
+- **ALREADY (5):** `92216b41b`, `2c09b8ce8`, `e59f87b64`, `a585ccbb9` (empty picks); `6251054be` (taken
+  EARLY as `26c927c9d`).
+- **SKIP (26):** OPDS (deleted): `f2120a3f8` `a722472cf`. Plugins (RULED SKIP): `e529cadb5` `ce7045c72`.
+  Settings grouping (ruled "no to rest"): `87fc4ab73`. Web UI restyle (RULED SKIP; the fork has no
+  `assets/web.css`): `58d9c7766`, whose upload-toast timer fix is a candidate. Protected books (none):
+  `327e7219d` `f0dfe5fcc` (also clippings and an SDK move). README / 2.0.0: `a6db8f15e` `35072257e`
+  `91ed3ef8a`. Dictionary (deleted): `9f4e387d6` `6376516c0` `69c8d867c`. Library index (ruled skip):
+  `148e6e2b2`. Code the fork lacks: `2cf3857d2` (checkbox icon), `ad971c8ac` (tilt/IMU), `ad24aea85`
+  (clippings), `0080d8fe5` (font downloader), `471243b2d` + `5407ffcd2` (long-press menu, tilt settings; the
+  second moves the SDK). `d52fc820e`: the fork still calls `wasTapInRect` (`HomeActivity.cpp:361`).
+  `0fcdb3ec5`: the fork never lists hidden files and `isProtectedPath` guards them on purpose. `cf50ce731`:
+  the fork's System font matrix binds the small UI font. Upstream Picco (`261726f61`, `49b84fdc1`): conflicts
+  with the fork's own port and moves the SDK pointer.
+- **Picco candidates** (what upstream's Picco support has that the fork's port lacks; most of `261726f61` is
+  already in the fork: frontlight rows, slide switch, charge strip, `configureCharger`,
+  `isExternalPowerPresent`, wake on held button, `partitions_picco.csv`, app-only upload): a Picco artifact in
+  `release.yml`'s matrix; short-power-click reader shortcuts (bookmark, sync, reader menu, all deleted in the
+  fork); the slide switch's "touch controls" option (not offered by ruling); `FrontlightPanelActivity` (no panel
+  by ruling); the `STR_FOOTNOTES` casing.
+- **HELD (6), not ported, for the owner:**
+  - `fecee610c` Bluetooth page turner (64 files, +6,354, a new BLE library, a patch script and an SDK pointer
+    move). It gives page turns from a BLE remote on the X3/X4. It costs an SDK move, a second owner of the BLE
+    radio beside the fork's own `src/notes/BleHidHost.cpp` (upstream's design is "one module owns the radio"),
+    and hunks in the reader menu and clippings the fork deleted. Recommendation: skip unless page-turn remotes
+    are wanted; if they are, port it as its own project on top of BleHidHost.
+  - `d5b6c74db` its follow-up (radio off when no remote is chosen). Goes with `fecee610c`; same
+    recommendation.
+  - `fc2de152c` NotoSerif moved to an optional SD font (64 files, -61k lines of headers). It frees a large
+    block of flash. It costs the fork's NotoSerif uses (the `getReaderFontId` fallback, the calendar sleep
+    screen, the System font choice), which would need the SD font present or a replacement. Recommendation:
+    skip while flash is not short (default build 81%, Picco 34%).
+  - `b64d797c0` static GIF images in EPUBs (33 files, +1,884, an AnimatedGIF dependency, a patch script, a
+    section bump). It shows GIF illustrations that are blank today. It costs a new library and decoder RAM on a
+    380 KB device, plus a heap measurement before it ships. Recommendation: take, if the owner reads books with
+    GIF images, after a heap soak.
+  - `51089beb2` sleep overlay decoupled from sleep mode (10 files, a new setting and string). It lets the
+    overlay be chosen apart from the sleep screen. It costs a new setting against the fork's flat Settings and
+    collides with the fork's Transparent sleep screen (value 14) and the JPEG Set Cover switch to Custom.
+    Recommendation: skip.
+  - `0305aaa67` "Improve epub rendering" (45 files, +4,885): per-word font sizes for headings and size runs,
+    drop caps, CSS borders and backgrounds, small caps, table column sizing, keep-with-next and widow changes.
+    It makes many books look closer to their CSS. It collides with the fork's Knuth-Plass, Line Grid, own tables
+    and widow/orphan logic, and it is a visible look change. Recommendation: do not take whole; ask which parts
+    (drop caps, small caps, heading sizes) are wanted and port those one at a time.
+- **Caches:** section 83 -> 86 (rows 84-86 in `docs/file-formats.md`), CSS 12 -> 13, book.bin unchanged at 14.
+- **Translation units / tests:** no firmware unit added or removed (no iOS source-list regeneration needed);
+  new host suite `test/book_metadata_cache`; new cases in `test/definition_list` and `test/css_parser`;
+  `test/reader_font_sizes` gains the `lib/Memory` include path.
+- **Adversarial review** (`docs/adversarial-review-2026-12-03-batch-8.md`): two findings, both refuted; all
+  twelve areas clean. The one real defect (B1, the sink) was caught by the device build first. No host test
+  compiles `CrossPointSettings.cpp`.
+- **Device behavior is UNCONFIRMED** for everything: heap savings (none measured here), the cover restore,
+  the Clear Cache popup and the two confirmation titles on a panel, `inherit` in real books.
+
+Gates (final tree): `pio run -e default` SUCCESS, RAM 59,732 B (18.2%), Flash 5,311,033 B (81.0%);
+`BleHidHost.cpp.o` built. `pio run -e picco` SUCCESS, RAM 72,144 B (22.0%), Flash 5,117,106 B (33.8%).
+`pio run -e simulator` SUCCESS. `tools/latency/gate.sh` OK (14 turns, 2 Home entries, 2 Settings moves), on
+the `.pio/build-sim` build it needs. Host tests (`cmake -S test -B build/test`, `ctest -j8`): 1049 of 1049 run
+pass. No baseline build of `a4300771c` was made, so the RAM and Flash deltas of the batch are not known.
 
 ### Backlog re-measured 2026-11-27: the campaign stopped after batch 5
 
