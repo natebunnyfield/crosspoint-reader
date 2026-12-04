@@ -9,6 +9,7 @@
 
 namespace {
 size_t failNextArraySize = 0;
+size_t nothrowArrayAllocations = 0;
 }  // namespace
 
 // Keep array allocation and deletion paired, including arrays allocated by the test framework.
@@ -22,6 +23,7 @@ void* operator new[](size_t size) {
 }
 
 void* operator new[](size_t size, const std::nothrow_t&) noexcept {
+  ++nothrowArrayAllocations;
   if (failNextArraySize != 0 && size == failNextArraySize) {
     failNextArraySize = 0;
     return nullptr;
@@ -47,9 +49,9 @@ void put32(size_t at, uint32_t value) {
   put16(at + 2, value >> 16);
 }
 
-void makeFont() {
+void makeFont(const uint32_t GLYPHS = ::GLYPHS) {
   constexpr size_t GLYPH_OFFSET = 64 + 24;
-  constexpr size_t BITMAP_OFFSET = GLYPH_OFFSET + GLYPHS * sizeof(EpdGlyph);
+  const size_t BITMAP_OFFSET = GLYPH_OFFSET + GLYPHS * sizeof(EpdGlyph);
   sdFontTestFile.assign(BITMAP_OFFSET + GLYPHS * BITMAP_BYTES, 0);
   std::memcpy(sdFontTestFile.data(), "CPFONT\0\0", 8);
   put16(8, CPFONT_VERSION);
@@ -312,6 +314,21 @@ TEST(SdCardFontTest, BitmapAllocationRetriesAfterEvictingRebuildableAdvances) {
   for (uint32_t cp = FIRST; cp < FIRST + 200; ++cp) {
     EXPECT_EQ(32 << 4, font.getAdvance(cp, 0));
   }
+}
+
+// Upstream 83df537d1: once every requested table holds ADVANCE_CACHE_LIMIT
+// (768) entries, a further build has nothing to add and must not allocate its
+// codepoint scratch. Fails on the old code (one 1 KB scratch per call).
+TEST(SdCardFontTest, AFullAdvanceTableSkipsTheScanWithoutAllocating) {
+  makeFont(1001);
+  SdCardFont font;
+  ASSERT_TRUE(font.load("fixture"));
+  ASSERT_EQ(0, font.buildAdvanceTable(page(FIRST, 900).c_str(), 1));
+  nothrowArrayAllocations = 0;
+  EXPECT_EQ(0, font.buildAdvanceTable(page(FIRST + 900, 50).c_str(), 1));
+  EXPECT_EQ(0U, nothrowArrayAllocations);
+  // The lowest 768 stay cached, as the merge always kept them.
+  EXPECT_EQ(32 << 4, font.getAdvance(FIRST + 767, 0));
 }
 
 TEST(SdCardFontTest, PagesKernWithTheFontsClassMatrix) {

@@ -1997,6 +1997,24 @@ int SdCardFont::buildAdvanceTableRange(Iter begin, Iter end, bool includeSpace, 
   // way. It just stops paying the allocator thirteen times to be told no.
   if (advanceTableOom_) return -1;
 
+  // NOTHING TO COLLECT ONCE EVERY REQUESTED TABLE IS FULL (upstream 83df537d1).
+  // mergeIntoAdvanceTable() takes nothing into a full table and
+  // fetchAdvancesForCodepoints() skips full styles, and a table is only cleared
+  // on unload or clearPersistentCache(), so on CJK text most calls were a
+  // scratch allocation, an O(n^2) dedup and a sort for nothing. A style that
+  // kerns stays open even when full: the measure-kern rows below ride this same
+  // codepoint list and must still learn the classes of new codepoints.
+  bool anyOpen = false;
+  for (uint8_t si = 0; si < MAX_STYLES && !anyOpen; si++) {
+    if (!(styleMask & (1 << si)) || !hasStyle(si)) continue;
+    const auto& h = styleData(si).header;
+    anyOpen = advanceTableSize_[si] < ADVANCE_CACHE_LIMIT || (h.kernLeftEntryCount != 0 && h.kernRightClassCount != 0);
+  }
+  if (!anyOpen) {
+    stats_.prewarmTotalMs = millis() - startMs;
+    return 0;
+  }
+
   uint32_t capacity = 256;
   uint32_t* codepoints = new (std::nothrow) uint32_t[capacity + 2];
   if (!codepoints) {
