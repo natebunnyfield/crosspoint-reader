@@ -181,6 +181,7 @@ before relying on any of them for a field layout:
 | 84 | upstream `75c1c8343` (#4032, campaign 2026-12-03) | **layout**: stored CSS rules apply even below 48 KB free heap (the floor in `CssParser::resolveStyle` is gone); a section built under memory pressure may have lost styles. Binary layout unchanged |
 | 85 | upstream `089e7ae5f` (#4030, campaign 2026-12-03) | **layout**: text running straight into a block or heading start (`two<div>three`) stays in its own paragraph instead of being glued to the new block's first word. Binary layout unchanged |
 | 86 | upstream `1bd323ddb` (#4072, campaign 2026-12-03) | **layout**: `font-weight: inherit` / `font-style: inherit` keep the parent's bold and italic instead of reading as normal; paired with CSS cache v13 (wire value 2 = Inherit). Binary layout unchanged |
+| 87 | upstream `8b2ba5e9f` (#4142, campaign 2026-12-03) | **layout**: justified lines count a no-break space as a stretchable gap only when an attached token follows it on the line, including after a hyphen or ellipsis (the old count could stretch each space too far and push the last word past the margin); a no-break space carried to the start of a wrapped line is dropped. Upstream spent three numbers (v65-v67) on this; one here. Binary layout unchanged |
 
 Each file in `sections/*.bin` stores one laid-out spine section. The header is
 also the cache-busting key: if any layout-affecting setting differs from the

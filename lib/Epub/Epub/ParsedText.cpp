@@ -663,7 +663,7 @@ struct KnuthPlassModel {
     return wordSpace(renderer, fontId, words[k - 1], words[k], k, styles, continues, noSpaceBefore);
   }
   bool gapStretches(const int k) const {
-    return TokenBoundary::isJustifiableGap(continues[k], noSpaceBefore[k], words[k] == " ");
+    return TokenBoundary::isJustifiableGap(continues[k], words[k] == " " && k + 1 < tokenCount() && continues[k + 1]);
   }
   // extractLine's lineShrinkCap, gap for gap: a plain word space may lose a
   // third of its OWN style's space; a CJK break (no natural width) and a
@@ -1826,7 +1826,14 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
                              const std::function<void(std::unique_ptr<TextBlock>)>& processLine,
                              const GfxRenderer& renderer, const int fontId) {
   const size_t lineBreak = lineBreakIndices[breakIndex];
-  const size_t lastBreakAt = breakIndex > 0 ? lineBreakIndices[breakIndex - 1] : 0;
+  size_t lastBreakAt = breakIndex > 0 ? lineBreakIndices[breakIndex - 1] : 0;
+  // A no-break space carried across a soft wrap must not indent the next line (upstream
+  // 8b2ba5e9f). Only on a wrapped line: a paragraph's own leading space is the book's.
+  if (breakIndex > 0 || firstLineConsumed) {
+    while (lastBreakAt + 1 < lineBreak && continuesVec[lastBreakAt] && words[lastBreakAt] == " ") {
+      ++lastBreakAt;
+    }
+  }
   const size_t lineWordCount = lineBreak - lastBreakAt;
 
   // Source anchor of this line's first fragment, published BEFORE processLine
@@ -1894,9 +1901,12 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     const bool continues = continuesVec[boundaryIdx];
     const bool noSpace = noSpaceBeforeVec[boundaryIdx];
     // TokenBoundary decides which boundaries take justification (upstream #2892):
-    // a word space, a CJK zero-width break, and a no-break space token. A
-    // breakable attachment after a visible hyphen does not.
-    if (TokenBoundary::isJustifiableGap(continues, noSpace, lineWords[wordIdx] == " ")) {
+    // a word space, a CJK zero-width break, and a no-break space token with an
+    // attached token after it on this line (upstream 8b2ba5e9f). A breakable
+    // attachment after a visible hyphen does not.
+    const bool isStretchableSpace =
+        lineWords[wordIdx] == " " && wordIdx + 1 < lineWordCount && continuesVec[boundaryIdx + 1];
+    if (TokenBoundary::isJustifiableGap(continues, isStretchableSpace)) {
       actualGapCount++;
       if (!continues && !noSpace) {
         if (shrinkJustify_) {
@@ -2046,7 +2056,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
                       static_cast<long>(wordIdx), reorderedStylesScratch, reorderedContinuesScratch,
                       reorderedNoSpaceBeforeScratch);
       } else if (wordIdx > 0 && reorderedContinuesScratch[wordIdx]) {
-        if (reorderedWordsScratch[wordIdx] == " ") {
+        if (reorderedWordsScratch[wordIdx] == " " && wordIdx + 1 < reorderedWidthsScratch.size() &&
+            reorderedContinuesScratch[wordIdx + 1]) {
           reorderedGapCount++;
         }
         reorderedNaturalGaps +=

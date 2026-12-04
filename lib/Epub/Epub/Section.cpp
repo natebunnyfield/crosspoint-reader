@@ -353,7 +353,11 @@ namespace {
 // v86: upstream 1bd323ddb (#4072). "font-weight: inherit" and "font-style: inherit"
 // keep the parent's bold and italic instead of reading as normal; paired with CSS
 // cache v13. Words that regain emphasis change width; binary layout unchanged.
-constexpr uint8_t SECTION_FILE_VERSION = 86;
+// v87: upstream 8b2ba5e9f (#4142). Justification counts a literal no-break space as a
+// stretchable gap only when an attached token follows it on the line (including after a
+// hyphen or ellipsis), and a no-break space carried to the start of a wrapped line is
+// dropped. Binary layout unchanged.
+constexpr uint8_t SECTION_FILE_VERSION = 87;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

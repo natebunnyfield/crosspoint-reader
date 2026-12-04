@@ -178,6 +178,32 @@ TEST(KoreanLineBreaking, HyphenationOnKeepsTrailingPunctuationWithSyllable) {
   }
 }
 
+// Upstream 8b2ba5e9f: a no-break space glued after a hyphen ("ab-&nbsp;cd") can be
+// carried to the start of a wrapped line; it must not indent that line.
+TEST(KoreanLineBreaking, ACarriedNoBreakSpaceDoesNotIndentTheWrappedLine) {
+  kpbreak::tuning().enabled = false;
+  Hyphenator::setPreferredLanguage("ko");
+  BlockStyle style;
+  style.alignment = CssTextAlign::Left;
+  ParsedText text(/*extraParagraphSpacing=*/false, linebreak::STORED_WHOLE_WORDS, /*focusReadingEnabled=*/false,
+                  style);
+  text.addWord("ab-", EpdFontFamily::REGULAR);
+  text.addWord(" ", EpdFontFamily::REGULAR, false, /*attachToPrevious=*/true);
+  text.addWord("cd", EpdFontFamily::REGULAR, false, /*attachToPrevious=*/true);
+  std::vector<Line> lines;
+  text.layoutAndExtractLines(Gfx::instance().renderer(), kFont, static_cast<uint16_t>(wide("ab-") + 1),
+                             [&](std::unique_ptr<TextBlock> block) {
+                               auto& line = lines.emplace_back();
+                               for (uint16_t i = 0; i < block->wordCount(); ++i) {
+                                 line.words.emplace_back(block->wordText(i));
+                                 line.xpos.push_back(block->wordXpos(i));
+                               }
+                             });
+  ASSERT_EQ(2U, lines.size());
+  EXPECT_EQ((std::vector<std::string>{"ab-"}), lines[0].words);
+  EXPECT_EQ((std::vector<std::string>{"cd"}), lines[1].words);
+}
+
 // Upstream 3e2af4878 rewrote the CJK break scan without staging; these pin the
 // boundaries it must still find (or keep) in mixed text.
 TEST(KoreanLineBreaking, MixedScriptsKeepBoundariesTouchingHangulTogether) {
