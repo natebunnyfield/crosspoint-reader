@@ -115,6 +115,24 @@ So: merge upstream **by hand, per commit**, or not at all.
 is live code but unwanted keeps reappearing as `REVIEW` forever. Those are
 recorded here instead.
 
+- `fc2de152c` NotoSerif moved to an optional SD font — **SKIP, owner ruling
+  2026-12-03** ("Skip"), with its follow-ups: NotoSerif stays built in. Held in
+  batch 8 (it frees flash but takes the `getReaderFontId` fallback, the
+  calendar sleep screen and the System font choice off the firmware). Batch 9
+  carried no follow-up.
+
+- `fecee610c` + `d5b6c74db` Bluetooth page turner — **SKIP, owner ruling
+  2026-12-03** ("Skip"), with every follow-up commit that only serves it. Held
+  in batch 8 (a new BLE library, a patch script, an SDK pointer move and a
+  second owner of the radio beside `src/notes/BleHidHost.cpp`). In batch 9,
+  `0727f9f03` (Bluetooth quick toggle) also serves it and is SKIP on this
+  ruling as well as the quick-panel one.
+
+- `b64d797c0` static GIF images in EPUBs — **SKIP, owner ruling 2026-12-03**
+  ("Skip"), with any follow-up commit that only serves it. Held in batch 8 (a
+  new AnimatedGIF dependency, a patch script and decoder RAM); recorded with
+  batch 9. Batch 9 (`b912e0009`..`10709120e`) carried no GIF follow-up.
+
 - `b1d53ba81` "add orangutan translation (#2992)" — **N/A, owner ruling
   2026-08-15.** This fork ships two languages deliberately; a novelty third is
   out of scope. Declined on scope, not on risk: the commit is mechanically
@@ -347,7 +365,8 @@ Gates: `pio run -e default` (X4) SUCCESS, RAM 59,628 B (18.2%), Flash 4,881,821 
 | 5 | `123f3760e`..`fca8f55f5` (50) | 6 (`f64ba736a` `3555ff556` `3f874f847` `f4b4ff06c` `8e10f51df` `04ca1d53c`) | 3 (`652ae0d83` OPF metadata fix only; `92ef5707a` grey bins only; `3f70f5dfc` MEM gate only) | ALREADY 8; SKIP 18; RULED SKIP 1 (`aaf683798`); HELD 14 (9 owner questions). Plus six fixes from the adversarial review. Caches: section 77 -> 78, book.bin 13 -> 14 | (this push) |
 | 6 | `0f01106ad`..`8e30a699a` (50) | 8 (`f03d7f4db` `1d61100f9` `a70ade72e` `794ac97f4` `637ad4a5e` `457f64c69` `e2dfdeaf9` `fc4feed7e`) | 7 (`6410894cd` Spanish key only; `a09460975` list captures; `10cb2c3b2` predicate only; `56c677f68` probe loan; `f1d0af1af` 4 of 5 bugs; `ce9f5c28e` already; `e9245489f` patch 0001 already) | ALREADY 12; SKIP 8; RULED SKIP 8 (plugins x4, links x4); HELD 6 questions, not yet asked. Caches: section 79 -> 80 | (this push) |
 | 7 | `50823ffa1`..`83f9cc058` (50) | 5 (`bb855ef93` `0a9077722` `aad48b40d` `d5693c321` `9dfa92ba2`; plus `7394e40fa` RULED TAKE 2026-11-28, and a read-aloud fix from the adversarial review) | 0 | ALREADY 5 (incl. `93a14afd9`, found already in the SDK pin); SKIP 31 (incl. `bbb45c39a`, dropped after review F1); NOT PORTED 2 (`fdf5f76c0`+`28971493d`, needs a heap measurement and the `unloadAll` fix; `9610da702`, needs a human look and a heap soak); the four HELD questions ruled 2026-11-28: `15503ac34` + `6d649b66f` TAKE (branch `campaign-b7b`), `d7fcc7cec` `5789260cd` `ba39565ce` SKIP. SDK pointer 119f3ed -> 65c8bd8 (one cherry-pick, branch `campaign-b7`, unpushed). Caches: section 80 -> 83 | (this push) |
-| 8 | `f2120a3f8`..`ddadc36f0` (50) | 11 (`7365c1acd` `75c1c8343` `089e7ae5f` `696fcc5c0` `cac12269c` `1bd323ddb` `130560437` `19985520b` `2a8c1ec55` `30ca03df6` `ddadc36f0`) | 2 (`e852510ff` save path only; `e78f09fd1` en/es only) | ALREADY 5; SKIP 26 (incl. upstream Picco `261726f61` `49b84fdc1`, candidates listed); HELD 6 (BLE page turner x2, NotoSerif to SD, static GIF, sleep overlay, epub rendering). Caches: section 83 -> 86, CSS 12 -> 13 | (not pushed) |
+| 8 | `f2120a3f8`..`ddadc36f0` (50) | 11 (`7365c1acd` `75c1c8343` `089e7ae5f` `696fcc5c0` `cac12269c` `1bd323ddb` `130560437` `19985520b` `2a8c1ec55` `30ca03df6` `ddadc36f0`) | 2 (`e852510ff` save path only; `e78f09fd1` en/es only) | ALREADY 5; SKIP 26 (incl. upstream Picco `261726f61` `49b84fdc1`, candidates listed); HELD 6 (BLE page turner x2 (ruled SKIP 2026-12-03), NotoSerif to SD (ruled SKIP 2026-12-03), static GIF (ruled SKIP 2026-12-03), sleep overlay, epub rendering). Caches: section 83 -> 86, CSS 12 -> 13 | (not pushed) |
+| 9 | `b912e0009`..`10709120e` (50) | 9 (`b912e0009` `f8936ba67` `3e2af4878` `c6a2e3113` `8b2ba5e9f` `4663d1774` `9c3fbdd15` `daf0c1774` `31dc683f9`) | 2 (`83df537d1` kern-safe early exit only; `c1d99e569` exact-length check only) | ALREADY 5; SKIP 30 (incl. upstream Picco `fb2a8a8f1` `8f4d035cb`, candidates listed); HELD 4 (font registry paths, B/W images, line spacing percent, scaled sleep images). Caches: section 86 -> 88 | (not pushed) |
 
 
 ### FUI port (`9e3cea2e5`), 2026-11-08
@@ -1051,16 +1070,19 @@ probe. No `freeink-sdk` pointer move; no simulator change. Not pushed.
     radio beside the fork's own `src/notes/BleHidHost.cpp` (upstream's design is "one module owns the radio"),
     and hunks in the reader menu and clippings the fork deleted. Recommendation: skip unless page-turn remotes
     are wanted; if they are, port it as its own project on top of BleHidHost.
+    **Ruled SKIP by the owner 2026-12-03** (standing rulings above), with `d5b6c74db`.
   - `d5b6c74db` its follow-up (radio off when no remote is chosen). Goes with `fecee610c`; same
     recommendation.
   - `fc2de152c` NotoSerif moved to an optional SD font (64 files, -61k lines of headers). It frees a large
     block of flash. It costs the fork's NotoSerif uses (the `getReaderFontId` fallback, the calendar sleep
     screen, the System font choice), which would need the SD font present or a replacement. Recommendation:
     skip while flash is not short (default build 81%, Picco 34%).
+    **Ruled SKIP by the owner 2026-12-03** (standing rulings above): NotoSerif stays built in.
   - `b64d797c0` static GIF images in EPUBs (33 files, +1,884, an AnimatedGIF dependency, a patch script, a
     section bump). It shows GIF illustrations that are blank today. It costs a new library and decoder RAM on a
     380 KB device, plus a heap measurement before it ships. Recommendation: take, if the owner reads books with
     GIF images, after a heap soak.
+    **Ruled SKIP by the owner 2026-12-03** (standing rulings above).
   - `51089beb2` sleep overlay decoupled from sleep mode (10 files, a new setting and string). It lets the
     overlay be chosen apart from the sleep screen. It costs a new setting against the fork's flat Settings and
     collides with the fork's Transparent sleep screen (value 14) and the JPEG Set Cover switch to Custom.
@@ -1085,6 +1107,107 @@ Gates (final tree): `pio run -e default` SUCCESS, RAM 59,732 B (18.2%), Flash 5,
 `pio run -e simulator` SUCCESS. `tools/latency/gate.sh` OK (14 turns, 2 Home entries, 2 Settings moves), on
 the `.pio/build-sim` build it needs. Host tests (`cmake -S test -B build/test`, `ctest -j8`): 1049 of 1049 run
 pass. No baseline build of `a4300771c` was made, so the RAM and Flash deltas of the batch are not known.
+
+### Batch 9 (2026-12-03): `b912e0009`..`10709120e`, 50 commits
+
+Upstream commits 51-100 after `83f9cc058`. Standing owner ruling "All of them". Branch `campaign-b9` on
+`origin/main` `715ef442d` (via `picco-layout`), one commit per upstream commit with `(ported from upstream
+<sha>)`, every one ported by hand and checked with `git cherry` plus an empty `cherry-pick --no-commit`
+probe. No `freeink-sdk` pointer move; no simulator change. Not pushed. Owner ruling applied in this batch's
+triage: static GIF (`b64d797c0`), the Bluetooth page turner (`fecee610c`, `d5b6c74db`) and NotoSerif to SD
+(`fc2de152c`) are SKIP with their follow-ups; in this range only `0727f9f03` serves one (the page turner).
+
+- **TAKEN (9):**
+  - `b912e0009` SD font stores only present styles (fork `232fca7d6`): `styles_` is a compact array behind a
+    slot map (`hasStyle()`/`styleData()`); the fork-only sites (measure-kern rows, drawn boxes, kern/ligature
+    frees) converted too, and a duplicate style id is refused.
+  - `f8936ba67` chapter pagination finishes in idle time (fork `5518e21fe`): the tick no longer stops at a
+    window ahead, waits while any button is held, and marks a spine whose build failed so it is not retried.
+    The page LUT is a `std::deque` (B-070). Upstream's anchor deque not taken: the fork's `pushAnchor` already
+    grows in heap-checked steps.
+  - `3e2af4878` CJK break offsets counted then recorded (fork `fe686b4ff`), B-032 heap check kept; upstream's
+    four pins in `test/korean_line_breaking`.
+  - `c6a2e3113` test for an italic-only SD font (fork `c964c0d8e`, `AdvancesBuildForAStyleStoredInAnotherSlot`; the build fix itself was folded into
+    `232fca7d6`).
+  - `8b2ba5e9f` justified-text spacing (fork `d1cece445`): `TokenBoundary::isJustifiableGap`, applied in
+    `extractLine`, the reordered path and Knuth-Plass `gapStretches`; a carried leading no-break space is
+    dropped. Section 86 -> 87 (upstream spent v65-v67). New case `ACarriedNoBreakSpaceDoesNotIndentTheWrappedLine`
+    (fails on the old code).
+  - `4663d1774` interval tables shared across loaded fonts (fork `4f2289182`): a 16-entry registry with
+    reference counts, matched by content; no lock, since every SD font load and unload runs on the main loop.
+    Upstream's RenderLock in `applyReaderTextSettings` not needed (no such function, no CSS size variants).
+    New case `FontsWithTheSameCoverageShareOneIntervalTable` (fails on the old code).
+  - `9c3fbdd15` a narrow ruby spaced across its base (fork `7e1b2b3cb`): W3 space-around, end gaps capped at
+    half a base character. Upstream's new `CjkBreaks.cpp` not added: a header exposes the one function from
+    `ParsedText.cpp`, so no translation unit changes. Draw-time only, no bump, no host test.
+  - `daf0c1774` `POST /upload?overwrite=1` (fork `edac8b93d`): the body goes to `<name>.part` and replaces the
+    file only when complete; a folder of that name is refused; a failed `close()` is now a write error. The
+    fork's HalStorage has no `replaceFile`, so the swap is remove + rename (500 on failure, the new copy kept
+    as `.part` if the original is already gone). `docs/webserver-endpoints.md` updated.
+  - `31dc683f9` focus reading in RTL words (fork `1e33360c3`): the bold prefix is drawn on the right, the
+    stored offset is the prefix's x for RTL words, the weight-change kern is the visual pair. Field name
+    `focusSuffixX` kept. Section 87 -> 88. Upstream's `FocusReadingTest` not ported (the fork's stub renderer
+    records no draws).
+- **PARTIAL (2):** `83df537d1` (fork `cb29a861b`): only an early exit when no requested style can still grow
+  (a full table whose style has no measure-kern rows); upstream's restructured scan conflicts with the fork's
+  measure-kern pass and B-040 buffer. New case `AFullAdvanceTableSkipsTheScanWithoutAllocating`.
+  `c1d99e569` (fork `0f9e8633f`): a glyph entry whose data length is not exactly its bitmap size draws as
+  missing and measures 0; the in-file bound (needs `fileSize()` on the test stubs) and the "Damaged font file"
+  popup (built on the timed bookmark message the fork deleted) not taken. New case
+  `ACorruptGlyphEntryDrawsAsMissing`.
+- **ALREADY (5):** `5d18bee7f` (fork `8bd679a5c`), `a5340ea61` (fork `b0d347290`), both `-` in `git cherry`;
+  `98da17829` (folded into `232fca7d6`: the fork has no `buildAdvanceTablePacked` and no `.present`);
+  `a790b1449` (the fork's layout path snaps each glyph advance since 2026-08-22,
+  `GfxRenderer::getTextAdvanceX`); `e7b47ee59` (the fork's CI already runs on push to `main`).
+- **SKIP (30):** Plugins (RULED SKIP): `0f4f82ecd` `39e56ca10` `b4d9458f9` `9ba67ea51` `c9cb1f8d1` `c3b16da52`
+  `e0bcd26b4` `9ac185c8c` `facaa87e3` (the WiFi load sits in `deliverSleepPluginEvents`). Dictionary
+  (deleted): `8cf400c6b` `72ca92fe7` `18d611f2d`. OPDS (deleted): `f73d788ae`. KOReader (deleted):
+  `b05cb3e8b`. Bookmarks (deleted): `f7716534b`. Reader menu (deleted): `40a633e78`. RoundedRaff (deleted):
+  `3f8345c5a`. Web UI restyle (RULED SKIP): `55a77c2e0`. Library index (ruled skip): `116195b4c` (the web
+  server and WebDAV already hide the two system folders). Quick panel (no panel by ruling): `b2b1e15a8`,
+  `0727f9f03` (also serves the Bluetooth page turner, ruled SKIP 2026-12-03). Tabbed Text Settings (deleted):
+  `3f387a987`. Other boards held: `809c1dabe` (LilyGO T5S3), `10709120e` (eego A4). Upstream Picco:
+  `fb2a8a8f1` (also moves the SDK), `8f4d035cb`. Code the fork lacks: `88ea9bcf5` (the fork has one line
+  spacing ramp for every family), `2648933a4` (no CSS size variants), `cb2a4c780` (no drop caps or bounded
+  layout). Not applicable: `6c17b0eef` patches SdFat's separate-FAT-cache branch; the fork builds with the
+  shared cache (`scripts/patch_sdfat.py`, which reorders the same writes for that cache).
+- **Picco candidates** (upstream Picco work the fork's port lacks): support for the newer Picco and Sticky
+  panels (`fb2a8a8f1`, needs its SDK commit); keeping the B/W sleep frame after a gray overlay so the USB
+  charge strip redraws cleanly; a header rect helper and the battery icon centered on the digits' ink; the
+  slide switch as a hardware setting rather than a software switch (`8f4d035cb`).
+- **HELD (4), not ported, for the owner:**
+  - `70b3b1a3e` font download heap: the SD font registry stops storing a path string per file and rebuilds
+    paths on demand. It saved about 25 KB on a card with 68 families. The fork installs six, so the saving is a
+    few hundred bytes, against a change to every registry consumer (manager, web font list, FontUpdater, four
+    test suites). Recommendation: skip unless a heap measurement says the registry matters.
+  - `5d1142c18` a "Black & White" choice for EPUB images: images dither to a 2x2 pattern and the page turns
+    like a text page, without the gray refresh. It costs a new option on the Images setting (an appended enum
+    value, strings in english and spanish) and a dither branch in the image writer. Recommendation: take if
+    image pages feel slow to turn; otherwise skip.
+  - `072b6fc74` line spacing as a percentage of font size. It makes spacing scale with the point size rather
+    than the font's own line height. It conflicts with the fork's uniform-slot leading and its one 0.95-1.45
+    ramp, and it changes how every book looks. Recommendation: skip.
+  - `60d3c8bbd` custom sleep images scaled to the screen: a non-screen-sized BMP is scaled and dithered once
+    into a cached screen-sized BMP. It costs a new converter library (a new translation unit, so an iOS
+    source-list regeneration), a cache file per image on the card, and an SDK pointer move for its touch-board
+    half (upstream `freeink-sdk` `a5d5332e8`, not in the fork's SDK). Recommendation: take the scaling half
+    only if the owner uses sleep images that are not screen-sized.
+- **Caches:** section 86 -> 88 (rows 87-88 in `docs/file-formats.md`); CSS 13 and book.bin 14 unchanged.
+- **Translation units / tests:** no firmware unit added or removed (one new header, `CjkBreaks.h`); no iOS
+  source-list regeneration needed. New cases in `test/sd_card_font` (four) and `test/korean_line_breaking`
+  (five); `test/token_boundary` follows the new signature.
+- **Adversarial review** (`docs/adversarial-review-2026-12-03-batch-9.md`): one finding (the failed-spine
+  flag is never reset), refuted: the reset would re-arm the failing build, and upstream behaves the same.
+  Areas 1, 6-11 clean; areas 3-5 not explicitly reported on (host tests cover 3 and 4). No code change.
+- **Device behavior is UNCONFIRMED** for everything: background pagination timing and button feel, heap
+  savings (none measured), ruby and RTL focus rendering on a panel, the overwrite upload against a real card.
+
+Gates (final tree, this worktree): `pio run -e default` SUCCESS, RAM 59,924 B (18.3%), Flash 5,313,609 B
+(81.1%); `BleHidHost.cpp.o` built with its nimble include trail. `pio run -e picco` SUCCESS, RAM 72,336 B
+(22.1%), Flash 5,119,506 B (33.8%). `pio run -e simulator` SUCCESS. `tools/latency/gate.sh` OK (14 turns, 2
+Home entries, 2 Settings moves), on a fresh `.pio/build-sim` build. Host tests: 1058 of 1058 pass. Against
+batch 8's recorded figures: +192 B RAM on both, Flash +2,576 B (default) and +2,400 B (Picco); batch 8's
+build was not re-made here, so that delta assumes it came from this same worktree.
 
 ### Backlog re-measured 2026-11-27: the campaign stopped after batch 5
 
@@ -1157,7 +1280,7 @@ TSV):
 | KOReader sync, OPDS, bookmarks, sync on sleep | 15 | deleted subsystems; skip |
 | Power, heap, Wi-Fi, TLS, SdFat | 15 | live code, mostly fixes |
 | Web UI and server | 15 | live code |
-| Bluetooth page turner for X3/X4 (`fecee610c`, 64 files) and follow-ups | 11 | **no ruling yet** |
+| Bluetooth page turner for X3/X4 (`fecee610c`, 64 files) and follow-ups | 11 | ruled SKIP 2026-12-03, with follow-ups |
 | TrueType and embedded `@font-face` | 10 | ruled SKIP 2026-11-08 with `aaf683798` |
 | Translations and new languages (Indic `472021cb7`, 98 files) | 9 | en/es parts only, by the two-language ruling |
 | SDK pointer bumps | 9 | see the SDK below |
