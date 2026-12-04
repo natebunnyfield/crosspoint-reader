@@ -178,6 +178,28 @@ TEST(KoreanLineBreaking, HyphenationOnKeepsTrailingPunctuationWithSyllable) {
   }
 }
 
+// Upstream 3e2af4878 rewrote the CJK break scan without staging; these pin the
+// boundaries it must still find (or keep) in mixed text.
+TEST(KoreanLineBreaking, MixedScriptsKeepBoundariesTouchingHangulTogether) {
+  const auto lines = layout({"ab中가나國cd文"}, false, 300);
+  EXPECT_EQ(wordsOf(lines), (Lines{{"ab", "中가나國", "cd", "文"}}));
+}
+
+TEST(KoreanLineBreaking, ExplicitHyphensBeforeFirstCjkCharacterRemainBreaks) {
+  const auto lines = layout({"ab-cd가-나中"}, false, 300);
+  EXPECT_EQ(wordsOf(lines), (Lines{{"ab-", "cd가-", "나中"}}));
+}
+
+TEST(KoreanLineBreaking, LatinHyphenRunsKeepTheNonCjkPath) {
+  const auto lines = layout({"ab--cd"}, false, 300);
+  EXPECT_EQ(wordsOf(lines), (Lines{{"ab--", "cd"}}));
+}
+
+TEST(KoreanLineBreaking, CombiningMarksAndCjkPunctuationStayAttached) {
+  const auto lines = layout({"\xEF\xBC\x88中\xEF\xBC\x89文\xCC\x81字"}, false, 300);
+  EXPECT_EQ(wordsOf(lines), (Lines{{"\xEF\xBC\x88中\xEF\xBC\x89", "文\xCC\x81", "字"}}));
+}
+
 TEST(KoreanLineBreaking, KnuthPlassKeepsHangulWordsWholeAndHyphenFree) {
   // The fork breaks justified hyphenating blocks with Knuth-Plass, not greedy, so the
   // same Hangul split points must reach that breaker. Whatever it chooses: the text

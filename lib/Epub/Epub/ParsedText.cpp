@@ -299,55 +299,45 @@ std::vector<Hyphenator::BreakInfo> wordBreakCandidates(const std::string& word, 
 std::vector<size_t> cjkCharacterBreakByteOffsets(const std::string& text) {
   if (!mayContainCjkBreakableBytes(text.c_str())) return {};
 
-  struct CodepointBoundary {
-    uint32_t cp;
-    size_t endOffset;
-  };
-
-  std::vector<CodepointBoundary> codepoints;
-  // B-032. This reservation is sized from the CONTENT -- one entry per byte of
-  // the paragraph -- and a failed reserve() aborts under -fno-exceptions exactly
-  // as a bare `new` does. A single enormous paragraph is a real EPUB (it is what
-  // crosspoint-jp's CJK crash was), so ask whether the block exists before
-  // demanding it. Returning empty costs this paragraph its CJK break
-  // opportunities; it does not cost the reader the book.
-  const size_t neededBytes = text.size() * sizeof(CodepointBoundary);
-  if (neededBytes > ESP.getMaxAllocHeap()) {
-    LOG_ERR("PTX", "Paragraph too large for CJK break scan (%u bytes needed, %u largest block)",
-            static_cast<unsigned>(neededBytes), static_cast<unsigned>(ESP.getMaxAllocHeap()));
-    return {};
-  }
-  codepoints.reserve(text.size());
-  bool hasCjkBreakable = false;
-
+  // Two passes over the UTF-8, no staging (upstream 3e2af4878): the first counts
+  // the accepted boundaries, the second records them. The old version staged one
+  // {codepoint, offset} entry per BYTE of the paragraph before filtering.
   const auto* ptr = reinterpret_cast<const unsigned char*>(text.c_str());
   const auto* const start = ptr;
+  uint32_t previous = utf8NextCodepoint(&ptr);
+  if (previous == 0) return {};
+  bool hasCjkBreakable = utf8IsCjkBreakable(previous);
+  size_t boundaryCount = 0;
   while (*ptr) {
-    const uint32_t cp = utf8NextCodepoint(&ptr);
-    if (cp == 0) break;
-    if (utf8IsCjkBreakable(cp)) {
-      hasCjkBreakable = true;
-    }
-    codepoints.push_back({cp, static_cast<size_t>(ptr - start)});
+    const uint32_t current = utf8NextCodepoint(&ptr);
+    if (current == 0) break;
+    if (utf8IsCjkBreakable(current)) hasCjkBreakable = true;
+    if (hasCjkBreakOpportunityBetween(previous, current)) ++boundaryCount;
+    previous = current;
   }
 
-  if (!hasCjkBreakable || codepoints.size() < 2) return {};
+  if (!hasCjkBreakable || boundaryCount == 0) return {};
 
-  std::vector<size_t> allowedOffsets;
-  // Same guard, second allocation: by here `codepoints` is already resident, so
-  // the heap is tighter than it was a moment ago and this is the more likely of
-  // the two to fail.
-  const size_t offsetBytes = (codepoints.size() - 1) * sizeof(size_t);
+  // B-032. The one allocation left is still sized from the CONTENT, and a failed
+  // reserve() aborts under -fno-exceptions exactly as a bare `new` does. A single
+  // enormous paragraph is a real EPUB (crosspoint-jp's CJK crash), so ask whether
+  // the block exists first. Returning empty costs this paragraph its CJK break
+  // opportunities; it does not cost the reader the book.
+  const size_t offsetBytes = boundaryCount * sizeof(size_t);
   if (offsetBytes > ESP.getMaxAllocHeap()) {
     LOG_ERR("PTX", "No room for CJK break offsets (%u bytes needed)", static_cast<unsigned>(offsetBytes));
     return {};
   }
-  allowedOffsets.reserve(codepoints.size() - 1);
-  for (size_t i = 0; i + 1 < codepoints.size(); ++i) {
-    const uint32_t current = codepoints[i].cp;
-    const uint32_t next = codepoints[i + 1].cp;
-    if (!hasCjkBreakOpportunityBetween(current, next)) continue;
-    allowedOffsets.push_back(codepoints[i].endOffset);
+  std::vector<size_t> allowedOffsets;
+  allowedOffsets.reserve(boundaryCount);
+  ptr = start;
+  previous = utf8NextCodepoint(&ptr);
+  while (*ptr) {
+    const size_t offset = static_cast<size_t>(ptr - start);
+    const uint32_t current = utf8NextCodepoint(&ptr);
+    if (current == 0) break;
+    if (hasCjkBreakOpportunityBetween(previous, current)) allowedOffsets.push_back(offset);
+    previous = current;
   }
   return allowedOffsets;
 }
