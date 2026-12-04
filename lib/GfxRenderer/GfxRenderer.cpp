@@ -1997,7 +1997,7 @@ void GfxRenderer::drawIcon(const uint8_t bitmap[], const int x, const int y, con
 }
 
 void GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, const int maxWidth, const int maxHeight,
-                             const float cropX, const float cropY) const {
+                             const float cropX, const float cropY, const bool eraseUnderInGray) const {
   if (fontCacheManager_ && fontCacheManager_->isScanning()) return;
   if (_textOnly) return;
   // For 1-bit bitmaps, use optimized 1-bit rendering path (no crop support for 1-bit)
@@ -2096,6 +2096,8 @@ void GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
         drawPixel(screenX, screenY, false);
       } else if (renderMode == GRAYSCALE_LSB && val == 1) {
         drawPixel(screenX, screenY, false);
+      } else if (eraseUnderInGray && renderMode != BW && val < 3) {
+        drawPixel(screenX, screenY, true);
       }
     }
   }

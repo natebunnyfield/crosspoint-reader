@@ -307,6 +307,7 @@ inline void buildBaseSettings(Sink& v) {
   sleepScreenValues[CrossPointSettings::CALENDAR_DARK] = StrId::STR_SLEEP_CALENDAR_DARK;
   sleepScreenValues[CrossPointSettings::CALENDAR_WESTSIDE_DARK] = StrId::STR_SLEEP_WESTSIDE_DARK;
   sleepScreenValues[CrossPointSettings::TRANSPARENT_CUSTOM] = StrId::STR_TRANSPARENT;
+  sleepScreenValues[CrossPointSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;
 
   // Built one entry at a time instead of from a single braced initializer_list:
   // the whole list was materialised as one stack temporary (~50 x
@@ -777,8 +778,9 @@ inline void buildBaseSettings(Sink& v) {
           .withDisplaySubset({CrossPointSettings::BLANK, CrossPointSettings::DARK, CrossPointSettings::LIGHT,
                               CrossPointSettings::CUSTOM, CrossPointSettings::COVER, CrossPointSettings::COVER_CUSTOM,
                               CrossPointSettings::QUICK_RESUME, CrossPointSettings::TRANSPARENT_CUSTOM,
-                              CrossPointSettings::CALENDAR, CrossPointSettings::CALENDAR_DARK,
-                              CrossPointSettings::CALENDAR_WESTSIDE, CrossPointSettings::CALENDAR_WESTSIDE_DARK}));
+                              CrossPointSettings::COVER_TRANSPARENT, CrossPointSettings::CALENDAR,
+                              CrossPointSettings::CALENDAR_DARK, CrossPointSettings::CALENDAR_WESTSIDE,
+                              CrossPointSettings::CALENDAR_WESTSIDE_DARK}));
 
   // Clock entries. Kept after the status bar was removed because the calendar
   // sleep screen shifts the RTC's UTC date by clockUtcOffsetQ

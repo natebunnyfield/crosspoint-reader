@@ -178,22 +178,30 @@ struct DirectPixelWriter {
   // Write a single 2-bit dithered pixel value to the framebuffer.
   // Must be called after beginRow() for the current row.
   // No bounds checking — caller guarantees coordinates are valid.
-  inline void writePixel(int logicalX, uint8_t pixelValue, bool writeWhiteInBw = false) const {
+  //
+  // `opaque` (the sleep overlay's alpha path) makes the pixel replace what is
+  // under it in every plane: white is written in the B/W pass, and in a gray
+  // plane a pixel that sets no gray bit clears the one already there. That bit
+  // is the Cover + Transparent cover's gray (upstream 51089beb2); over a plane
+  // cleared to 0x00 the clear is a no-op.
+  inline void writePixel(int logicalX, uint8_t pixelValue, bool opaque = false) const {
     // Determine whether to draw based on render mode
     bool draw;
     bool state;
     switch (mode) {
       case GfxRenderer::BW:
-        draw = writeWhiteInBw || pixelValue < 3;
+        draw = opaque || pixelValue < 3;
         state = pixelValue < 3;
         break;
       case GfxRenderer::GRAYSCALE_MSB:
         draw = (pixelValue == 1 || pixelValue == 2);
-        state = false;
+        state = !draw;
+        draw = draw || opaque;
         break;
       case GfxRenderer::GRAYSCALE_LSB:
         draw = (pixelValue == 1);
-        state = false;
+        state = !draw;
+        draw = draw || opaque;
         break;
       default:
         return;

@@ -53,6 +53,7 @@ constexpr uint8_t kChosenModes[] = {
     CrossPointSettings::SLEEP_SCREEN_MODE::CALENDAR_DARK,
     CrossPointSettings::SLEEP_SCREEN_MODE::CALENDAR_WESTSIDE_DARK,
     CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM,
+    CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT,
 };
 
 const char* modeName(const uint8_t m) {
@@ -85,6 +86,8 @@ const char* modeName(const uint8_t m) {
       return "Calendar Westside (dark)";
     case CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM:
       return "Transparent";
+    case CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT:
+      return "Cover+Transparent";
     default:
       return "?";
   }

@@ -50,6 +50,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     // screen that was showing. Upstream numbers it 7, which this fork's
     // CALENDAR holds, so it appends here.
     TRANSPARENT_CUSTOM = 14,
+    // Upstream's COVER_TRANSPARENT (51089beb2, its value 8): the overlay drawn
+    // over the open book's cover; with no cover it falls back to Transparent.
+    COVER_TRANSPARENT = 15,
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };

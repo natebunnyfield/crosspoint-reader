@@ -601,8 +601,11 @@ class GfxRenderer {
                        bool roundBottomLeft, bool roundBottomRight, Color color) const;
   void drawImage(const uint8_t bitmap[], int x, int y, int width, int height) const;
   void drawIcon(const uint8_t bitmap[], int x, int y, int size) const;
-  void drawBitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight, float cropX = 0,
-                  float cropY = 0) const;
+  // eraseUnderInGray: in a gray plane, a non-white pixel that sets no gray bit clears the bit under it, so a
+  // white-keyed sleep overlay drawn over the Cover + Transparent cover's gray does not take that gray (white
+  // pixels still leave the plane alone). The 1-bit path already clears under black.
+  void drawBitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight, float cropX = 0, float cropY = 0,
+                  bool eraseUnderInGray = false) const;
   void drawBitmap1Bit(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight) const;
   // Counter-invert a just-drawn CONTENT image (book cover, EPUB illustration) in
   // the framebuffer so that the output inversion HalDisplay::setInverted()

@@ -37,4 +37,8 @@ class SleepActivity final : public Activity {
                                  bool dark = false) const;
 
   bool fromTimeout = false;
+  // Cover + Transparent (upstream 51089beb2): the cover under the overlay, and the same cover while the overlay
+  // renderers redraw its gray planes.
+  mutable const Bitmap* overlayCover = nullptr;
+  mutable const Bitmap* overlayGrayCover = nullptr;
 };

@@ -22,6 +22,7 @@
 //   4. Applying it twice is the identity (it is an XOR).
 //   5. A rectangle running off the screen flips only the on-screen part.
 
+#include <DirectPixelWriter.h>
 #include <GfxRenderer.h>
 #include <ImageToFramebufferDecoder.h>
 #include <gtest/gtest.h>
@@ -126,6 +127,27 @@ TEST_F(ImagePolarity, FlipsARectangleContainedInASingleByte) {
   display.setInverted(true);
   r->preserveImagePolarity(x, y, w, h);
   EXPECT_EQ(cleared().count, w * S * h * S);
+}
+
+// Cover + Transparent (upstream 51089beb2): the cover's gray is drawn into a
+// gray plane first, then the PNG overlay. An opaque overlay pixel that sets no
+// gray bit must CLEAR the cover's bit under it, or the cover's gray shows
+// through the overlay's white and black. The screen starts all-set here, which
+// in a gray plane is "the cover marked every pixel gray".
+TEST_F(ImagePolarity, AnOpaqueOverlayPixelClearsTheGrayBitUnderIt) {
+  for (const auto plane : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+    r->clearScreen();
+    r->setRenderMode(plane);
+    DirectPixelWriter pw;
+    pw.init(*r);
+    pw.beginRow(5);
+    pw.writePixel(10, 3, true);   // opaque white: clears
+    pw.writePixel(11, 0, true);   // opaque black: clears
+    pw.writePixel(12, 1, true);   // gray in both planes: keeps its mark
+    pw.writePixel(13, 3, false);  // not opaque (image path): leaves the plane alone
+    r->setRenderMode(GfxRenderer::BW);
+    EXPECT_EQ(cleared().count, 2 * S * S) << "plane " << static_cast<int>(plane);
+  }
 }
 
 // Invariant 4. XOR is its own inverse, which is what makes the two inversions
