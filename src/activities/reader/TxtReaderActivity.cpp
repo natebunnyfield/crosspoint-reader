@@ -401,6 +401,16 @@ void TxtReaderActivity::renderPage() {
   // WHICH PAGE THIS IS. Same channel and same reason as the EPUB reader's, and
   // a no-op on device: a host emulating paper seeds the sheet from it. A TXT
   // has one book-wide page ordinal rather than a spine, so spineIndex is 0.
+  //
+  // THE TEXT'S INSETS, before the identity (the identity is what lets the host
+  // take them: StagedReaderInsets). Framebuffer px, like the EPUB reader's. A
+  // host's Left Margin zone ends where the text starts (iOS, owner 2026-12-03),
+  // and without this a TXT page was given whatever an EPUB published last.
+  {
+    const int s = cp::renderScale();
+    gpio.publishReaderTextInsets(cachedOrientedMarginTop * s, cachedOrientedMarginRight * s,
+                                 cachedOrientedMarginBottom * s, cachedOrientedMarginLeft * s);
+  }
   gpio.publishReaderPageIdentity(readerBookKey(txt->getPath()), 0, currentPage);
 
   const int lineHeight = renderer.getLineHeight(cachedFontId);

@@ -94,6 +94,10 @@ void XtcReaderActivity::renderBook(RenderLock&&) {
 void XtcReaderActivity::renderPage() {
   // WHICH PAGE THIS IS -- the EPUB reader's channel, no-op on device. An XTC is
   // pre-paginated book-wide, so spineIndex is 0 like the TXT reader's.
+  // No insets of its own: the page is pre-rendered, margins included, so the
+  // host is told the text starts at the page's edge rather than left with an
+  // EPUB's last insets (iOS Left Margin zone, owner 2026-12-03).
+  gpio.publishReaderTextInsets(0, 0, 0, 0);
   gpio.publishReaderPageIdentity(readerBookKey(xtc->getPath()), 0, static_cast<int32_t>(currentPage));
 
   const uint16_t pageWidth = xtc->getPageWidth();
