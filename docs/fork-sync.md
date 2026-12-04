@@ -180,6 +180,18 @@ recorded here instead.
 - **Japanese CJK font (`f8db833f1`) and Indic shaping (`472021cb7`) — RULED SKIP, owner 2026-12-04**, both,
   with every follow-up commit that only serves them.
 
+- **Batch 12 held items, ruled by the owner 2026-12-04:**
+  - TLS and download-range fix (`a6be7fd06`): TAKE, with SDK `e49d6b8` in the SDK step.
+  - Smaller built-in font tables (`7e1476442`): TAKE as its own task, gated on pixel-identical renders.
+  - PSRAM page rendering on the Picco (`d22703897`): TAKE as its own task, with before/after timing on the Picco.
+  - Serial tap/key hooks (`1fc308cb6`, `3393b179f`): SKIP.
+  - Picco SDK touchscreen wake (`8bff3d2`) and AW32001 charger (`74a36ef`): TAKE, one at a time in the SDK step.
+  - Picco heap check (`a71161f31`): TAKE, with the SDK step.
+  - SDK pointer bumps (`6e1b657e3`, `ee5e25ea8`): not taken as bumps; the wanted SDK commits are picked one at a
+    time instead.
+  - Custom UI font setting (`5c4e609c0`) and UI font hinting (`0527d0eab`): owner asked to see the hinting
+    rendered first; still open.
+
 - `b1d53ba81` "add orangutan translation (#2992)" — **N/A, owner ruling
   2026-08-15.** This fork ships two languages deliberately; a novelty third is
   out of scope. Declined on scope, not on risk: the commit is mechanically
