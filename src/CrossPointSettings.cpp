@@ -33,10 +33,12 @@ void copyToField(char* dest, const char* src, const size_t maxLen) {
 void CrossPointSettings::toJson(JsonDocument& doc) const {
   const CrossPointSettings& s = *this;
 
-  for (const auto& info : getBaseSettingsList()) {
-    if (!info.key) continue;
+  // Visited one entry at a time, so a save or load never holds the whole list
+  // (upstream 130560437); `return` skips an entry.
+  forEachBaseSetting([&](const SettingInfo& info) {
+    if (!info.key) return;
     // Dynamic entries (KOReader etc.) are stored in their own files — skip.
-    if (!info.valuePtr && !info.stringOffset) continue;
+    if (!info.valuePtr && !info.stringOffset) return;
 
     if (info.stringOffset) {
       const char* strPtr = (const char*)&s + info.stringOffset;
@@ -50,7 +52,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
     } else {
       doc[info.key] = s.*(info.valuePtr);
     }
-  }
+  });
 
   // frontButton* keys: gone 2026-08-21. The comment here used to credit a
   // "RemapFrontButtons sub-activity" that does not exist anywhere in the tree
@@ -141,10 +143,12 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
 
   auto clamp = [](uint8_t val, uint8_t maxVal, uint8_t def) -> uint8_t { return val < maxVal ? val : def; };
 
-  for (const auto& info : getBaseSettingsList()) {
-    if (!info.key) continue;
+  // Visited one entry at a time, so a save or load never holds the whole list
+  // (upstream 130560437); `return` skips an entry.
+  forEachBaseSetting([&](const SettingInfo& info) {
+    if (!info.key) return;
     // Dynamic entries (KOReader etc.) are stored in their own files — skip.
-    if (!info.valuePtr && !info.stringOffset) continue;
+    if (!info.valuePtr && !info.stringOffset) return;
 
     if (info.stringOffset) {
       // destPtr starts out holding the struct-initializer default; it stays that
@@ -154,7 +158,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
         LOG_ERR("CPS", "Misconfigured SettingInfo: stringMaxLen is 0 for key '%s'", info.key);
         destPtr[0] = '\0';
         needsResave = true;
-        continue;
+        return;
       }
 
       bool loaded = false;
@@ -206,7 +210,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
       }
       s.*(info.valuePtr) = v;
     }
-  }
+  });
 
   // sleepTimeoutMinutes is hardcoded (10) since 2026-08-21; the legacy
   // "sleepTimeout" enum migration went with it.
