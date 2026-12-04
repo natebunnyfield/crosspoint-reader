@@ -42,6 +42,8 @@ class Epub {
   // cover: scan the ZIP central directory for a plausible cover image.
   std::string findCoverFromZipEntries() const;
   CssParser::ParseResult parseCssFiles(CssParser::CacheStatus existingCacheStatus) const;
+  // Thumbnail from a known cover href; shared by the cached and the from-source paths.
+  bool generateThumbBmpForCover(int height, const std::string& coverImageHref) const;
 
  public:
   explicit Epub(std::string filepath, const std::string& cacheDir) : filepath(std::move(filepath)) {
@@ -63,6 +65,10 @@ class Epub {
   std::string getThumbBmpPath() const;
   std::string getThumbBmpPath(int height) const;
   bool generateThumbBmp(int height) const;
+  // Without a book cache (after Clear Cache, or a book whose cache was dropped),
+  // read the cover's location straight from content.opf instead of building
+  // the whole book.bin.
+  bool generateThumbBmpFromSource(int height);
   uint8_t* readItemContentsToBytes(const std::string& itemHref, size_t* size = nullptr,
                                    bool trailingNullByte = false) const;
   bool readItemContentsToStream(const std::string& itemHref, Print& out, size_t chunkSize,

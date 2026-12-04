@@ -903,7 +903,22 @@ bool Epub::generateThumbBmp(int height) const {
     return false;
   }
 
-  const auto coverImageHref = bookMetadataCache->coreMetadata.coverItemHref;
+  return generateThumbBmpForCover(height, bookMetadataCache->coreMetadata.coverItemHref);
+}
+
+bool Epub::generateThumbBmpFromSource(const int height) {
+  if (Storage.exists(getThumbBmpPath(height).c_str())) return true;
+  // The content.opf parser keeps its manifest scratch file in the cache folder.
+  setupCacheDir();
+  BookMetadataCache::BookMetadata metadata;
+  if (!parseContentOpf(metadata, /*writeSpineEntries=*/false)) {
+    LOG_ERR("EBP", "Could not read content.opf for the cover thumbnail");
+    return false;
+  }
+  return generateThumbBmpForCover(height, metadata.coverItemHref);
+}
+
+bool Epub::generateThumbBmpForCover(const int height, const std::string& coverImageHref) const {
   if (coverImageHref.empty()) {
     LOG_DBG("EBP", "No known cover image for thumbnail");
   } else if (FsHelpers::hasJpgExtension(coverImageHref)) {

@@ -88,13 +88,16 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
         if (FsHelpers::hasEpubExtension(book.path)) {
           Epub epub(book.path, "/.crosspoint");
           // Skip loading css since we only need metadata here
-          epub.load(false, true);
+          const bool cacheLoaded = epub.load(false, true);
 
           // Generated with no popup: Home's first frame is already on the
           // glass, and the "Loading" popup plus its progress bar were two
           // more whole-panel FAST waveforms (~1 s) in front of the cover
           // (docs/lag-reduction-plan-2026-11-07.md, F3).
-          bool success = epub.generateThumbBmp(coverHeight);
+          // Without a book cache (e.g. after Clear Cache) there is no cached
+          // metadata, so read the cover location straight from the EPUB.
+          bool success =
+              cacheLoaded ? epub.generateThumbBmp(coverHeight) : epub.generateThumbBmpFromSource(coverHeight);
           if (!success) {
             RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
             book.coverBmpPath = "";
