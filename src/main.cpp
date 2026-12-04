@@ -772,6 +772,12 @@ void enterDeepSleep(bool fromTimeout = false) {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 
+#if FREEINK_DEVICE_PICCO
+  // Light off first (upstream b824acb78): the sleep screen's render and the frame save below take a few seconds.
+  // The I2C LED driver keeps its state through deep sleep; SETTINGS.frontlightOn keeps the preference for wake.
+  Frontlight.setOn(false);
+#endif
+
   // Must be the SAME decision SleepActivity::onEnter makes, hence the shared
   // policy: this one picks whether to save the frame buffer and skip the boot
   // screen, and if the two ever disagreed the device would either restore a
@@ -804,12 +810,9 @@ void enterDeepSleep(bool fromTimeout = false) {
   }
 
 #if FREEINK_DEVICE_PICCO
-  // The I2C LED driver keeps its state through deep sleep; switch it off here
-  // (SETTINGS.frontlightOn keeps the preference for restore-on-wake). Then, on
-  // USB power, hold in light sleep with the charge strip until the cable goes
-  // or the power button is pressed. Both need the panel awake, so they run
-  // before display.deepSleep().
-  Frontlight.setOn(false);
+  // The light went off at the top. On USB power, hold in light sleep with the
+  // charge strip until the cable goes or the power button is pressed. That needs
+  // the panel awake, so it runs before display.deepSleep().
   {
     // The sleep screen's own refresh left the rails up ("Stay powered").
     RenderLock lock;
