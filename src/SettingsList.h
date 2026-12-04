@@ -266,12 +266,19 @@ inline SettingInfo buildEditorFontSizeSetting() {
 // ACTION-type entries and entries without a key are device-only.
 //
 // The static list is constructed exactly once (master's optimization, #1086 +
-// #1636) so the per-entry SettingInfo cost is paid once; every call then copies
-// it. When an SdCardFontRegistry is supplied AND has SD card fonts installed,
-// the font-family entry is replaced in that copy with a registry-aware version.
+// #1636) so the per-entry SettingInfo cost is paid once. Persistence
+// (CrossPointSettings::toJson/fromJson) borrows it through
+// getBaseSettingsList() without copying (upstream e852510ff: the copy was a
+// ~10 KB allocation on every settings save, made while a chapter can still be
+// in memory). UI and web callers take getSettingsList(), which copies it. When
+// an SdCardFontRegistry is supplied AND has SD card fonts installed, the
+// font-family entry is replaced in that copy with a registry-aware version.
 // The font-size entry is always rebuilt, since its options are point sizes read
-// from the active family rather than a fixed enum.
-inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* registry = nullptr) {
+// from the active family rather than a fixed enum. Neither replacement reaches
+// persistence: toJson/fromJson always called getSettingsList() with no
+// registry (so the font-family row was the base one), and the rebuilt
+// font-size row has no valuePtr, which they skip.
+inline const std::vector<SettingInfo>& getBaseSettingsList() {
   static const std::vector<SettingInfo> baseList = [] {
     // Enum settings are persisted as numeric values. Assign these labels by enum
     // value so a reordered menu or enum cannot silently swap their behavior.
@@ -848,8 +855,11 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
     }
     return v;
   }();
+  return baseList;
+}
 
-  std::vector<SettingInfo> v = baseList;
+inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* registry = nullptr) {
+  std::vector<SettingInfo> v = getBaseSettingsList();
   // The per-board hasTouch() filters are gone with the rows they filtered:
   // touchReaderControls and fadingFix are hardcoded now (2026-08-21), so the
   // list is identical on every board.
