@@ -9,6 +9,7 @@
 
 #include <deque>
 #include <mutex>
+#include <utility>
 
 #include "Epub/BookNotes.h"
 #include "FsHelpers.h"
@@ -44,7 +45,9 @@ std::mutex sizeWindowLock;
 // language collapse whitespace, clamp at 512 bytes, and an author split across
 // two character-data callbacks (a character reference) is no longer cut by
 // ", "; the author is NFC too. A cached v13 author can read "Bront, ë".
-constexpr uint8_t BOOK_CACHE_VERSION = 14;
+// v15: upstream f7e5e655d. TOC titles are stored without soft hyphens (U+00AD), which the fonts draw
+// as a visible hyphen; a cached v14 label from a pre-hyphenated book shows them.
+constexpr uint8_t BOOK_CACHE_VERSION = 15;
 // Written into Header A while the file is still being built, and overwritten
 // with BOOK_CACHE_VERSION only once every byte is down. load() rejects it as a
 // version mismatch and rebuilds, so a file interrupted at any point -- a crash,
@@ -542,7 +545,14 @@ void BookMetadataCache::createTocEntry(const std::string& title, const std::stri
 
   // Compose the title to NFC at index time so the cache stores precomposed glyphs;
   // device fonts have no combining-mark positioning, so NFD titles render broken.
-  const TocEntry entry(utf8ComposeNfc(title), href, anchor, level, spineIndex);
+  // Tools that pre-hyphenate a book (Calibre's "Insert soft hyphens") also add U+00AD to the
+  // nav document's titles (upstream f7e5e655d). A title is drawn as stored, and the fonts draw U+00AD
+  // as a hyphen. Removed before composing, so a base letter and its mark on either side of one still
+  // combine.
+  std::string storedTitle = title;
+  for (size_t pos = 0; (pos = storedTitle.find("\xC2\xAD", pos)) != std::string::npos;) storedTitle.erase(pos, 2);
+  storedTitle = utf8ComposeNfc(storedTitle);
+  const TocEntry entry(std::move(storedTitle), href, anchor, level, spineIndex);
   if (passOut) {
     writeTocEntryTo(*passOut, entry);
   } else {
