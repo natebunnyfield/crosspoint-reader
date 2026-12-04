@@ -347,7 +347,10 @@ namespace {
 // empty style below 48 KB free heap, so a section built under memory pressure
 // keeps its alignment, margins, emphasis and display:none. A cached section may
 // have been laid out without its styles; the binary layout does not change.
-constexpr uint8_t SECTION_FILE_VERSION = 84;
+// v85: upstream 089e7ae5f (#4030). Text that runs straight into a block or heading
+// start ("two<div>three") is flushed into its own block before the new one opens;
+// it used to join the new block's first word ("twothree"). Binary layout unchanged.
+constexpr uint8_t SECTION_FILE_VERSION = 85;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

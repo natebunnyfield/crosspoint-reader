@@ -655,3 +655,27 @@ TEST(DefinitionListKeep, ATrailingTermIsKeptAnywayAndCostsAtMostAShortPage) {
 }
 
 }  // namespace
+
+// --- Text running into a block (upstream 089e7ae5f) ------------------------
+//
+// Text that runs straight into a block or heading start ("two<div>three") was
+// still in the parser's part-word buffer when the block opened, so the empty
+// block was reused and the word joined the new block's first line.
+
+TEST(TextBeforeABlock, StaysInItsOwnParagraph) {
+  const auto lines = allLines(layout("<p>alphaone</p>betatwo<div>gammathree</div>"));
+  const Line* two = find(lines, "betatwo");
+  ASSERT_NE(two, nullptr);
+  EXPECT_FALSE(contains(two->text, "gammathree")) << two->text;
+  EXPECT_FALSE(contains(two->text, "alphaone")) << two->text;
+}
+
+TEST(TextBeforeABlock, NestedBlockAndHeading) {
+  for (const char* html : {"<div>alphaone<div>betatwo</div></div>", "<div>alphaone<p>betatwo</p></div>",
+                           "<div>alphaone<h4>betatwo</h4></div>", "alphaone<div>betatwo</div>"}) {
+    const auto lines = allLines(layout(html));
+    const Line* one = find(lines, "alphaone");
+    ASSERT_NE(one, nullptr) << html;
+    EXPECT_FALSE(contains(one->text, "betatwo")) << html << ": " << one->text;
+  }
+}

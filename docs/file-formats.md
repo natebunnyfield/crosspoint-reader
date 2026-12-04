@@ -179,6 +179,7 @@ before relying on any of them for a field layout:
 | 82 | upstream `9dfa92ba2` (#3883, campaign 2026-11-28) | **layout**: a word holding a visible hyphen or dash (`well-known`, `foo—bar`) is split into tokens after each hyphen/dash run, attached when they share a line and free to break between, with hyphenation on or off. Binary layout unchanged |
 | 83 | upstream `7394e40fa` (#3882, owner ruling "take" 2026-11-28) | **layout**: a solid block symbol (U+2588, U+25A0) the reading face lacks advances by the face's em width instead of the replacement glyph's; the page draws it as a filled rectangle. **Format** (shared with the v82 hyphen tokens, same unreleased number): every serialized `TextBlock` ends with one more byte after its block style, `lineEndJoin` (0 none, 1 keep a source hyphen/dash and join with no space, 2 drop an inserted hyphen and join), read by read-aloud and Find |
 | 84 | upstream `75c1c8343` (#4032, campaign 2026-12-03) | **layout**: stored CSS rules apply even below 48 KB free heap (the floor in `CssParser::resolveStyle` is gone); a section built under memory pressure may have lost styles. Binary layout unchanged |
+| 85 | upstream `089e7ae5f` (#4030, campaign 2026-12-03) | **layout**: text running straight into a block or heading start (`two<div>three`) stays in its own paragraph instead of being glued to the new block's first word. Binary layout unchanged |
 
 Each file in `sections/*.bin` stores one laid-out spine section. The header is
 also the cache-busting key: if any layout-affecting setting differs from the
