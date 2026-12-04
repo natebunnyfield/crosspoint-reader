@@ -445,8 +445,10 @@ bool endsWithBreakableHyphen(const std::string& token) {
 // so it is copied to a stack buffer rather than a substring.
 constexpr size_t FOCUS_PREFIX_BUF_SIZE = 40;
 
-// Advance from the token origin to the start of its regular-weight suffix: the bold prefix plus
-// the kerning across the weight change. Doubles as the suffix's x offset inside the word.
+// Bold prefix width plus the kerning across the weight change. In LTR this is also the offset
+// to the regular suffix; in RTL (upstream 31dc683f9) the suffix is drawn on the left, so the
+// kern is the visual pair (suffix's first, prefix's last) in the suffix's style, and the offset
+// to the second run comes from measureFocusRtlSplitAdvance.
 uint16_t measureFocusPrefixAdvance(const GfxRenderer& renderer, const int fontId, const std::string& word,
                                    const EpdFontFamily::Style style, const uint8_t focusBoundary) {
   char prefixBuf[FOCUS_PREFIX_BUF_SIZE];
@@ -456,8 +458,21 @@ uint16_t measureFocusPrefixAdvance(const GfxRenderer& renderer, const int fontId
 
   const auto boldStyle = static_cast<EpdFontFamily::Style>(style | EpdFontFamily::BOLD);
   const auto* suffixPtr = reinterpret_cast<const unsigned char*>(word.c_str() + focusBoundary);
-  const int kerning = renderer.getKerning(fontId, lastCodepoint(prefixBuf), utf8NextCodepoint(&suffixPtr), boldStyle);
+  const uint32_t suffixFirst = utf8NextCodepoint(&suffixPtr);
+  const bool rtl = BidiUtils::startsWithRtl(prefixBuf);
+  const int kerning = rtl ? renderer.getKerning(fontId, suffixFirst, lastCodepoint(prefixBuf), style)
+                          : renderer.getKerning(fontId, lastCodepoint(prefixBuf), suffixFirst, boldStyle);
   return static_cast<uint16_t>(renderer.getTextAdvanceX(fontId, prefixBuf, boldStyle) + kerning);
+}
+
+// RTL draws the regular suffix on the left and the bold prefix on the right: the bold run starts
+// after the suffix's width plus the kern between them (upstream 31dc683f9).
+uint16_t measureFocusRtlSplitAdvance(const GfxRenderer& renderer, const int fontId, const std::string& word,
+                                     const EpdFontFamily::Style style, const uint8_t boundary) {
+  const std::string suffix = word.substr(boundary);
+  const int kerning =
+      renderer.getKerning(fontId, firstCodepoint(suffix), lastCodepoint(word.substr(0, boundary)), style);
+  return static_cast<uint16_t>(renderer.getTextAdvanceX(fontId, suffix.c_str(), style) + kerning);
 }
 
 // Advance width of a whole token, accounting for a bold focus prefix when it has one.
@@ -2251,8 +2266,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     return;
   }
 
-  // Each word is one TextBlock entry carrying its own boundary; all that remains is the suffix x
-  // offset the renderer needs to resume in regular weight, i.e. the bold prefix's advance.
+  // Each word is one TextBlock entry carrying its own boundary and the x offset of its second
+  // visual run: the regular suffix in LTR, the bold prefix in RTL (upstream 31dc683f9).
   std::vector<uint8_t> outBoundaries;
   std::vector<uint16_t> outSuffixX;
   outBoundaries.reserve(lineWordCount);
@@ -2260,8 +2275,10 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
   for (size_t i = 0; i < lineWordCount; i++) {
     const uint8_t boundary = focusBoundaryAt(i);
     outBoundaries.push_back(boundary);
-    outSuffixX.push_back(
-        boundary == 0 ? 0 : measureFocusPrefixAdvance(renderer, fontId, lineWords[i], lineWordStyles[i], boundary));
+    const bool rtl = boundary != 0 && BidiUtils::startsWithRtl(lineWords[i].c_str());
+    outSuffixX.push_back(boundary == 0 ? 0
+                         : rtl ? measureFocusRtlSplitAdvance(renderer, fontId, lineWords[i], lineWordStyles[i], boundary)
+                               : measureFocusPrefixAdvance(renderer, fontId, lineWords[i], lineWordStyles[i], boundary));
   }
 
   auto block = makeUniqueNoThrow<TextBlock>(lineWords, lineXPos, lineWordStyles, outBoundaries, outSuffixX, blockStyle,

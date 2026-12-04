@@ -357,7 +357,9 @@ namespace {
 // stretchable gap only when an attached token follows it on the line (including after a
 // hyphen or ellipsis), and a no-break space carried to the start of a wrapped line is
 // dropped. Binary layout unchanged.
-constexpr uint8_t SECTION_FILE_VERSION = 87;
+// v88: upstream 31dc683f9 (#4230). Focus reading in an RTL word kerns the visual pair at the
+//      weight change and stores the bold prefix's x, not the suffix's.
+constexpr uint8_t SECTION_FILE_VERSION = 88;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

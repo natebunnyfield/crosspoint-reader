@@ -287,8 +287,13 @@ void TextBlock::render(const GfxRenderer& renderer, const int fontId, const int 
           std::min<size_t>({static_cast<size_t>(boundary), static_cast<size_t>(wordTextLen(i)), sizeof(boldBuf) - 1});
       memcpy(boldBuf, word, boldLen);
       boldBuf[boldLen] = '\0';
-      renderer.drawText(fontId, drawX, wordY, boldBuf, true, boldStyle, baseDir);
-      const int suffixX = drawX + focusSuffixXArr[i];
+      // An RTL word draws its bold logical prefix on the right; the stored offset is then the
+      // prefix's x (upstream 31dc683f9). Numeric runs keep LTR order even in an RTL paragraph,
+      // so this follows the word, as layout does, not the paragraph.
+      const bool rtl = BidiUtils::startsWithRtl(word);
+      const int prefixX = drawX + (rtl ? focusSuffixXArr[i] : 0);
+      const int suffixX = drawX + (rtl ? 0 : focusSuffixXArr[i]);
+      renderer.drawText(fontId, prefixX, wordY, boldBuf, true, boldStyle, baseDir);
       renderer.drawText(fontId, suffixX, wordY, word + boldLen, true, currentStyle, baseDir);
     } else {
       renderer.drawText(fontId, drawX, wordY, word, true, currentStyle, baseDir);
