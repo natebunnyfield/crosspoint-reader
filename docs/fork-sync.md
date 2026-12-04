@@ -149,8 +149,29 @@ recorded here instead.
   2026-12-03.** Ported in batch 10 (fork `48b4e832d`). Not the touch-board long-press half, which needs SDK
   `a5d5332e8`.
 
-- **Still HELD for renders, 2026-12-03:** `0305aaa67` (Improve epub rendering; another agent is rendering
-  its parts) and `072b6fc74` (line spacing as a percentage), each with its follow-ups.
+- **Line spacing as a percentage of font size (`072b6fc74`) — RULED TAKE, owner 2026-12-04** ("only keep
+  line spacing"). Ported in batch 12 with upstream's guard that keeps rules and boxes below the last line's
+  glyphs at tight spacing and a section cache bump. It changes how every book looks. Renders, mapping and
+  conflicts: `docs/upstream-rendering-parts-2026-12-03.md`.
+
+- **Improve epub rendering (`0305aaa67`) — RULED SKIP, every part, owner 2026-12-04** ("only keep line
+  spacing"): drop caps, small caps, heading sizes, borders, table sizing, richer selectors, page-break CSS and
+  the rest, with every follow-up commit that only serves it. Renders: `docs/upstream-rendering-parts-2026-12-03.md`.
+
+- **License notices (`136c26553`) — RULED TAKE, owner 2026-12-04**, with the license list rewritten for the
+  fonts this fork actually ships, not upstream's list. The private families (the owner's own typefaces) are
+  never named or included. Ported in batch 12.
+
+- **Picco panel power-off (`37138937b`) — RULED TAKE, owner 2026-12-04, as SDK cherry-picks `0ca892a` +
+  `a666c92`.** Done in a separate SDK step, not in a campaign batch (a batch never moves the SDK pointer).
+
+- **Scrolling option popups (`20c086117`) — RULED TAKE, owner 2026-12-04, after SDK `523122e` is picked.**
+
+- **SDK display series (`5058eb436` / `6e7caa222`) — RULED TAKE, owner 2026-12-04, one Picco display commit
+  at a time** (each its own SDK step with a device check).
+
+- **Japanese CJK font (`f8db833f1`) and Indic shaping (`472021cb7`) — RULED SKIP, owner 2026-12-04**, both,
+  with every follow-up commit that only serves them.
 
 - `b1d53ba81` "add orangutan translation (#2992)" — **N/A, owner ruling
   2026-08-15.** This fork ships two languages deliberately; a novelty third is
