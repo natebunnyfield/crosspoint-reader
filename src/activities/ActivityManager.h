@@ -84,12 +84,11 @@ class ActivityManager {
   std::atomic<bool> requestedUpdate{false};
 
  public:
-  explicit ActivityManager(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : renderer(renderer), mappedInput(mappedInput), renderingMutex(xSemaphoreCreateMutex()) {
-    assert(renderingMutex != nullptr && "Failed to create rendering mutex");
-    stackActivities.reserve(10);
-  }
-  ~ActivityManager() { assert(false); /* should never be called */ };
+  // Defined out of line (upstream cac12269c): the members hold unique_ptr<Activity>
+  // and Activity is only forward-declared here, so the constructor and destructor
+  // must be compiled where Activity is complete.
+  explicit ActivityManager(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  ~ActivityManager();
 
   void begin();
   void loop();

@@ -189,7 +189,7 @@ void HomeActivity::loop() {
   auto activateSelection = [this] {
     recordFocus();
     if (selectorIndex < recentBooks.size()) {
-      onSelectBook(recentBooks[selectorIndex].path);
+      onRecentBookSelected(recentBooks[selectorIndex].path);
       return;
     }
     const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
@@ -330,7 +330,7 @@ void HomeActivity::loop() {
   // selector was on when Back was pressed (adversarial review 2026-09-02).
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && !recentBooks.empty()) {
     recordFocus();
-    onSelectBook(recentBooks[0].path);
+    onRecentBookSelected(recentBooks[0].path);
     return;
   }
 
@@ -582,7 +582,7 @@ void HomeActivity::recordFocus() {
 }
 
 // FAST first page, as Activity::onSelectBook (plan 2.5).
-void HomeActivity::onSelectBook(const std::string& path) { activityManager.goToReader(path, true); }
+void HomeActivity::onRecentBookSelected(const std::string& path) { activityManager.goToReader(path, true); }
 
 void HomeActivity::onFileBrowserOpen() { activityManager.goToFileBrowser(); }
 

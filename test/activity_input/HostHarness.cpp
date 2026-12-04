@@ -213,6 +213,16 @@ int SdCardFontSystem::loadForDisplay(const char*, uint8_t, GfxRenderer&) { retur
 // counters (see HostPlaceholderActivity) and the render task does not exist.
 // ============================================================================
 
+// Out of line in the firmware since upstream cac12269c, so the double defines
+// them too, with the firmware's bodies.
+ActivityManager::ActivityManager(GfxRenderer& renderer, MappedInputManager& mappedInput)
+    : renderer(renderer), mappedInput(mappedInput), renderingMutex(xSemaphoreCreateMutex()) {
+  assert(renderingMutex != nullptr && "Failed to create rendering mutex");
+  stackActivities.reserve(10);
+}
+
+ActivityManager::~ActivityManager() { assert(false); /* should never be called */ }
+
 ActivityManager activityManager(Gfx::instance().renderer(), mappedInputSingleton());
 
 void ActivityManager::begin() {

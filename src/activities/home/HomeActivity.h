@@ -83,7 +83,7 @@ class HomeActivity final : public Activity {
     return HomeMenuItem::NONE;
   }
   void recordFocus();  // remember selectorIndex for goHome(), see HomeLanding.h
-  void onSelectBook(const std::string& path);
+  void onRecentBookSelected(const std::string& path);
   void onFileBrowserOpen();
   void onRecentsOpen();
   void onSettingsOpen();
