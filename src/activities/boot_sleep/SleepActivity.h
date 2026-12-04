@@ -16,6 +16,8 @@ class SleepActivity final : public Activity {
  private:
   void renderDefaultSleepScreen() const;
   void renderCustomSleepScreen() const;
+  // One custom sleep BMP, scaled to the screen through a cached copy when it is not screen-sized (60d3c8bbd).
+  bool renderCustomSleepBmp(const std::string& path) const;
   void renderCoverSleepScreen() const;
   // Full-screen generated cover (title/author + seeded band) for COVER mode
   // when the open book has no cover image to extract.

@@ -1,5 +1,6 @@
 #include "SleepActivity.h"
 
+#include <BmpToBmpConverter.h>
 #include <Epub.h>
 #include <Epub/converters/PngToFramebufferConverter.h>
 #include <FontCacheManager.h>
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <string>
 
@@ -769,6 +771,56 @@ void SleepActivity::renderCalendarSleepScreen(const uint8_t weeks, const calenda
   renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
 
+// Custom sleep images scaled to the screen (upstream 60d3c8bbd, the scaling half; owner ruling 2026-12-03). An
+// image that is not already screen-sized at 1 or 2 bits is scaled (fit or crop, per Sleep Screen Cover Mode) and
+// dithered ONCE into a cached screen-sized BMP under /.crosspoint, then drawn from there without dithering.
+bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
+  HalFile file;
+  if (!Storage.openFileForRead("SLP", path, file)) return false;
+  Bitmap source(file);
+  if (source.parseHeaders() != BmpReaderError::Ok) return false;
+  LOG_DBG("SLP", "Loading: %s", path.c_str());
+
+  const bool screenReady = source.getWidth() == renderer.getScreenWidth() &&
+                           source.getHeight() == renderer.getScreenHeight() && source.getBpp() <= 2;
+  if (!screenReady) {
+    const bool crop = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
+    // Same-sized BMPs share a byte count, so the key also carries the modification date and time.
+    uint16_t modDate = 0;
+    uint16_t modTime = 0;
+    file.getModifyDateTime(&modDate, &modTime);
+    const std::string key = path + '|' + std::to_string(file.size()) + '|' + std::to_string(modDate) + '.' +
+                            std::to_string(modTime) + '|' + std::to_string(renderer.getScreenWidth()) + 'x' +
+                            std::to_string(renderer.getScreenHeight()) + (crop ? "|c" : "|f");
+    const std::string cachePath = "/.crosspoint/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
+    if (!Storage.exists(cachePath.c_str())) {
+      const std::string tmpPath = cachePath + ".tmp";
+      Storage.mkdir("/.crosspoint");  // a card whose settings were never saved has no cache directory yet
+      HalFile out;
+      bool ok = Storage.openFileForWrite("SLP", tmpPath, out) && BmpToBmpConverter::bmpFileToBmpStream(file, out, crop);
+      if (out.isOpen()) ok = out.close() && ok;
+      ok = ok && Storage.rename(tmpPath.c_str(), cachePath.c_str());
+      if (!ok) Storage.remove(tmpPath.c_str());
+    }
+    HalFile cached;
+    if (Storage.openFileForRead("SLP", cachePath, cached)) {
+      Bitmap bitmap(cached);
+      if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+        renderBitmapSleepScreen(bitmap);
+        return true;
+      }
+      cached.close();
+      Storage.remove(cachePath.c_str());
+    }
+    LOG_ERR("SLP", "Sleep image conversion failed; drawing %s directly", path.c_str());
+  }
+
+  Bitmap bitmap(file, true);
+  if (bitmap.parseHeaders() != BmpReaderError::Ok) return false;
+  renderBitmapSleepScreen(bitmap);
+  return true;
+}
+
 void SleepActivity::renderCustomSleepScreen() const {
   // Custom sleep image priority (device-specific files win so one SD-card tree
   // can serve every unit, each showing its own image):
@@ -786,51 +838,16 @@ void SleepActivity::renderCustomSleepScreen() const {
   getDeviceIdHex(deviceId, sizeof(deviceId));
   char deviceBmpPath[24];
   snprintf(deviceBmpPath, sizeof(deviceBmpPath), "/sleep_%s.bmp", deviceId);
-  {
-    HalFile devFile;
-    if (Storage.openFileForRead("SLP", deviceBmpPath, devFile)) {
-      Bitmap bitmap(devFile, true);
-      if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-        LOG_DBG("SLP", "Loading: %s", deviceBmpPath);
-        renderBitmapSleepScreen(bitmap);
-        devFile.close();
-        return;
-      }
-      devFile.close();
-    }
-  }
+  if (renderCustomSleepBmp(deviceBmpPath)) return;
 
-  // Look for sleep.bmp on the root of the sd card to determine if we should
-  // render a custom sleep screen instead of the default.
-  // This takes priority over both custom sleep directories.
-  HalFile file;
-  if (Storage.openFileForRead("SLP", "/sleep.bmp", file)) {
-    Bitmap bitmap(file, true);
-    if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-      LOG_DBG("SLP", "Loading: /sleep.bmp");
-      renderBitmapSleepScreen(bitmap);
-      file.close();
-      return;
-    }
-    file.close();
-  }
+  // /sleep.bmp on the SD root takes priority over both custom sleep directories.
+  if (renderCustomSleepBmp("/sleep.bmp")) return;
 
   std::string selectedPath;
   selectRandomSleepFile("/.sleep", "/sleep", SleepRecentKind::Standard, selectedPath);
-
   if (!selectedPath.empty()) {
-    HalFile randFile;
-    if (Storage.openFileForRead("SLP", selectedPath, randFile)) {
-      LOG_DBG("SLP", "Randomly loading: %s", selectedPath.c_str());
-      delay(100);
-      Bitmap bitmap(randFile, true);
-      if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-        renderBitmapSleepScreen(bitmap);
-        randFile.close();
-        return;
-      }
-      randFile.close();
-    }
+    delay(100);
+    if (renderCustomSleepBmp(selectedPath)) return;
   }
 
   // No custom image anywhere on the card: show the calendar rather than the
