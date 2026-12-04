@@ -113,9 +113,11 @@ def get_rc_hash():
 
 
 def inject_version(env):
-    # Envs whose version is a literal in the ini are left alone.
+    # Envs whose version is a literal in the ini are left alone. The device dev
+    # builds (default, sticky, picco) all get branch + short SHA (upstream
+    # 57bdfb85e), so a running build can always be traced to its commit.
     pioenv = env['PIOENV']
-    if pioenv not in ('default', 'gh_release_rc'):
+    if pioenv not in ('default', 'sticky', 'picco', 'gh_release_rc'):
         return
 
     project_dir = env['PROJECT_DIR']
