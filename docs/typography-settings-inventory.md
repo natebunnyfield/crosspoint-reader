@@ -12,7 +12,7 @@ Read with `docs/ligature-control.md` (what shipped) and `TODO.md`.
 |---|---|---|
 | Reader Font (family) | `fontFamily` | its own screen (`FontSelectionActivity`) |
 | Reader Font Size | `fontSizeSlot` | the slots the family ships |
-| Line Spacing | `lineSpacing` | `TIGHT / NORMAL / WIDE` (`LINE_COMPRESSION`) |
+| Line Spacing | `lineSpacing` (key `lineHeight`) | 0% .. +75% of font size (`LINE_COMPRESSION`, upstream 072b6fc74, 2026-12-04) |
 | Line Grid | `lineGridEnabled` | on / off |
 | Justified Text | `justifyThresholdChars` | 5 thresholds, almost-always to wide-only |
 | Ligatures | `ligaturesEnabled` + `ligaturesOff` | master, plus one row per pair the loaded font carries |

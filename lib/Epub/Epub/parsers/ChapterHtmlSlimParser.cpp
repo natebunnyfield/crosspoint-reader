@@ -1331,6 +1331,8 @@ void ChapterHtmlSlimParser::emitBufferedTableAsColumns(const tablecolumns::Plan&
 
     // The one rule the ruling asks for: under the header, spanning the columns.
     if (headerRow && currentPage) {
+      // Below the header's ink, which reaches past its leading at tight spacing (upstream 072b6fc74).
+      currentPageNextY = static_cast<int16_t>(std::max<int>(currentPageNextY, lastLineGlyphBottom()));
       const int16_t ruleWidth = static_cast<int16_t>(plan.x[plan.columnCount - 1] + plan.w[plan.columnCount - 1]);
       auto rule =
           makeUniqueNoThrow<PageHorizontalRule>(static_cast<uint16_t>(ruleWidth), kRuleThickness, 0, currentPageNextY);
@@ -1381,7 +1383,10 @@ void ChapterHtmlSlimParser::emitHorizontalRule(const BlockStyle& blockStyle) {
   const int16_t xPos = static_cast<int16_t>(blockStyle.leftInset() + ((availableWidth - width) / 2));
   const int16_t totalHeight = static_cast<int16_t>(topSpacing + ruleThickness + bottomSpacing);
 
-  if (!currentPage->elements.empty() && currentPageNextY + totalHeight > viewportHeight) {
+  // The rule starts below the previous line's ink; its top spacing can cover it (upstream 072b6fc74).
+  const int clearTopSpacing = std::max<int>(topSpacing, lastLineGlyphBottom() - currentPageNextY);
+  if (!currentPage->elements.empty() &&
+      currentPageNextY + clearTopSpacing + ruleThickness + bottomSpacing > viewportHeight) {
     completePageFn(std::move(currentPage), xpathParagraphIndex, xpathListItemIndex, pageStartAnchor());
     completedPageCount++;
     currentPage.reset(new (std::nothrow) Page());
@@ -1392,7 +1397,7 @@ void ChapterHtmlSlimParser::emitHorizontalRule(const BlockStyle& blockStyle) {
     currentPageNextY = 0;
   }
 
-  currentPageNextY += topSpacing;
+  currentPageNextY += std::max<int>(topSpacing, lastLineGlyphBottom() - currentPageNextY);
 
   auto pageRule = makeUniqueNoThrow<PageHorizontalRule>(width, ruleThickness, xPos, currentPageNextY);
   if (!pageRule) {
@@ -1484,12 +1489,15 @@ void ChapterHtmlSlimParser::emitTableRowSeparator() {
   // line, so the next row's first cell could still squeeze in below where the
   // rule was refused. The chapter sinkage hid it in the test fixture until it
   // was removed (2026-11-08).
-  if (currentPageNextY + totalHeight > viewportHeight) {
+  // The air is measured from the record's ink, which reaches past its leading at tight spacing
+  // (upstream 072b6fc74).
+  const int top = std::max<int>(currentPageNextY, lastLineGlyphBottom());
+  if (top + totalHeight > viewportHeight) {
     breakPageBefore(pageStartAnchor());
     return;
   }
 
-  currentPageNextY = static_cast<int16_t>(currentPageNextY + air);
+  currentPageNextY = static_cast<int16_t>(top + air);
   auto rule = makeUniqueNoThrow<PageHorizontalRule>(static_cast<uint16_t>(width), kThickness, 0, currentPageNextY);
   if (!rule) {
     LOG_ERR("EHP", "Failed to create table row separator");
@@ -2069,6 +2077,10 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                     imageMarginBottom = self->blockStyleStack.back().bottomInset();
                   }
                 }
+                // The image starts below the previous line's ink; its top margin can cover it
+                // (upstream 072b6fc74). At page top there is no line, so this adds nothing there.
+                imageMarginTop = static_cast<int16_t>(
+                    std::max<int>(imageMarginTop, self->lastLineGlyphBottom() - self->currentPageNextY));
 
                 // Create page for image - only break if image won't fit remaining space
                 if (self->currentPage && !self->currentPage->elements.empty() &&
@@ -3387,18 +3399,37 @@ int ChapterHtmlSlimParser::lineAdvanceOf(const TextBlock& line) const {
 // would paginate EARLIER than the old full-line-box rule. With it the ink
 // extent is 38 px at 18 pt against a 45 px slot, which is what lets a page
 // whose last slot the old rule rejected keep that line (2026-08-22 layout
-// exactness pass; crosspoint-simulator/docs/zen-page-margins.md). Clamped to
-// the leaded height so no metric combination can ever paginate earlier than
-// before. The advance (currentPageNextY += lineHeight) still uses the
-// full leaded height, so line pitch is untouched. Pagination change —
-// covered by the SECTION_FILE_VERSION bump to v38 (Section.cpp).
+// exactness pass; crosspoint-simulator/docs/zen-page-margins.md). The
+// advance (currentPageNextY += lineHeight) still uses the full leaded height,
+// so line pitch is untouched. Pagination change — covered by the
+// SECTION_FILE_VERSION bump to v38 (Section.cpp).
+//
+// NOT clamped to the leaded height any more (2026-12-04, upstream 072b6fc74's
+// guard). Since line spacing became a percent of font size, the tight steps
+// (0%, +10%, and +20% on some faces) set lines closer than their own ink, and
+// the clamp would then let the last line's descenders run off the page. The
+// ink is what has to fit. At every step where the leading is at least the ink
+// this returns the same value the clamped form did.
 int ChapterHtmlSlimParser::lineFitExtentOf(const TextBlock& line) const {
   const int rubyShift = line.getRubyShift(renderer.getFontAscenderSize(fontId));
   int inkExtent = renderer.getFontAscenderSize(fontId) + renderer.getFontDescenderSize(fontId) + rubyShift -
                   renderer.getCapInkTrim(fontId);
   if (inkExtent < 1) inkExtent = 1;
-  const int lineHeight = renderer.getLineHeight(fontId, lineCompression) + rubyShift;
-  return inkExtent < lineHeight ? inkExtent : lineHeight;
+  return inkExtent;
+}
+
+// Where the page's last text line's ink ends, or 0 when the page does not end
+// in a line (upstream 072b6fc74's lastLineGlyphBottom). At tight spacing the
+// ink reaches below the leading, so a rule, image or table rule placed after
+// text starts at or below this instead of at currentPageNextY, or it would cut
+// through the descenders.
+int ChapterHtmlSlimParser::lastLineGlyphBottom() const {
+  if (!currentPage || currentPage->elements.empty()) return 0;
+  const PageElement& last = *currentPage->elements.back();
+  if (last.getTag() != TAG_PageLine) return 0;
+  const TextBlock* block = static_cast<const PageLine&>(last).getBlock();
+  if (!block) return 0;
+  return last.yPos + lineFitExtentOf(*block);
 }
 
 void ChapterHtmlSlimParser::snapToLineGrid() {

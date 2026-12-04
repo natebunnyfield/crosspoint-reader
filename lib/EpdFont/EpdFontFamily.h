@@ -24,6 +24,11 @@ class EpdFontFamily {
                          const EpdFont* boldItalic = nullptr)
       : regular(regular), bold(bold), italic(italic), boldItalic(boldItalic) {}
   ~EpdFontFamily() = default;
+  // The nominal point size of a READING face (upstream 072b6fc74): line spacing is a percentage of
+  // it, in pixels at FONT_RASTER_DPI. 0 for every face that is not a reading face (UI, editor), and
+  // GfxRenderer::getLineHeight(fontId, spacing) then scales the face's own advanceY as before.
+  void setPointSize(const uint16_t pt) { pointSize = pt; }
+  float getSizeInPixels() const { return pointSize * FONT_RASTER_DPI / 72.0f; }
   void getTextDimensions(const char* string, int* w, int* h, Style style = REGULAR) const;
   const EpdFontData* getData(Style style = REGULAR) const;
   using GlyphSource = EpdFont::GlyphSource;
@@ -49,6 +54,7 @@ class EpdFontFamily {
   const EpdFont* bold;
   const EpdFont* italic;
   const EpdFont* boldItalic;
+  uint16_t pointSize = 0;
 
   const EpdFont* getFont(Style style) const;
 };

@@ -107,20 +107,28 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // slot is an INDEX, so the default has to move with the insertion or a fresh
   // install reads at XS. Still 14 pt on the built-in ramp.
   static constexpr uint8_t DEFAULT_FONT_SIZE_SLOT = 3;  // M, = 14pt on the built-in ramp
-  // APPEND-ONLY, and the order IS the ramp. Every value is written into a
-  // settings.json and compared against every cached section file, so inserting
-  // a step in the middle would re-point saved preferences at a different
-  // spacing and silently re-paginate books that asked for neither. The two
-  // wider slots were added on 2026-09-11 (owner: "add some more useful levels
-  // to line spacing") at the END, where they extend the ramp without moving
-  // anything: TIGHT/NORMAL/WIDE still mean exactly what they meant.
+  // Line spacing as a percent of font size (upstream 072b6fc74, owner ruling 2026-12-04 "only keep line
+  // spacing"): the line pitch is the reading face's point size in pixels at FONT_RASTER_DPI times
+  // (1 + the step), so every family spaces alike at one size. Replaces the fork's five-step
+  // Tight..Widest ramp of advanceY multipliers (0.95-1.45), saved under the old key "lineSpacing";
+  // this one saves as "lineHeight" and an old key is ignored, so a card left from before reads at the
+  // default (no migration: alpha, sole user).
   //
-  // The ramp only grows UPWARD for the same reason it is worth growing at all.
-  // 1.1 was the whole of "more air", which is less leading than most printed
-  // fiction and well short of what large-print reading wants, while the tight
-  // end at 0.95 is already close to where ascenders and descenders start
-  // meeting on the SD faces.
-  enum LINE_COMPRESSION { TIGHT = 0, NORMAL = 1, WIDE = 2, WIDER = 3, WIDEST = 4, LINE_COMPRESSION_COUNT };
+  // The order IS the ramp: the reader's Confirm-held chord steps it by value (ReaderUtils.h), so a
+  // step is appended in order or the chord walks out of order.
+  enum LINE_COMPRESSION {
+    LINE_SPACING_100 = 0,
+    LINE_SPACING_110 = 1,
+    LINE_SPACING_120 = 2,
+    LINE_SPACING_130 = 3,
+    LINE_SPACING_145 = 4,
+    LINE_SPACING_160 = 5,
+    LINE_SPACING_175 = 6,
+    LINE_COMPRESSION_COUNT
+  };
+  // +30%, not upstream's +20%: measured 2026-12-03 on Edgar 14 it is the step that matches the fork's
+  // old Normal (38 px), so the default page does not move (docs/upstream-rendering-parts-2026-12-03.md).
+  static constexpr uint8_t DEFAULT_LINE_SPACING = LINE_SPACING_130;
   enum PARAGRAPH_ALIGNMENT {
     JUSTIFIED = 0,
     LEFT_ALIGN = 1,
@@ -443,7 +451,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // designed CHORD (Confirm held + side button, EpubReaderActivity ~:526) that
   // steps it on-device, the same gesture family as the font-size ramp. The
   // settings ROW is gone; the field persists via the manual key in toJson().
-  uint8_t lineSpacing = NORMAL;
+  uint8_t lineSpacing = DEFAULT_LINE_SPACING;
   // Text alignment. The Justified / Ragged right ROW is withdrawn again on
   // 2026-08-23 — owner ruling: "remove ragged right or justified ios app
   // settings, instead make it automatic by letting the character length decide

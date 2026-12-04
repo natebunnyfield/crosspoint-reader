@@ -50,20 +50,18 @@ constexpr uint8_t steppedLineSpacing(const uint8_t current, const int delta) {
   return static_cast<uint8_t>(next);
 }
 // The chord walks the enum by arithmetic, so the enum's ORDER has to stay the
-// ramp's order -- which is why LINE_COMPRESSION is append-only and only ever
-// grows at the wide end (see the block above it in CrossPointSettings.h). These
-// pin both ends and the interior, so a value inserted rather than appended
-// fails to compile here rather than silently re-leading everyone's books.
-static_assert(CrossPointSettings::LINE_COMPRESSION_COUNT == 5,
-              "steppedLineSpacing walks the ramp by value: a new slot must be APPENDED, and this count updated");
-static_assert(steppedLineSpacing(CrossPointSettings::TIGHT, -1) == CrossPointSettings::TIGHT,
+// ramp's order. These pin both ends and the interior, so a value inserted out of
+// order fails to compile here rather than silently re-leading everyone's books.
+static_assert(CrossPointSettings::LINE_COMPRESSION_COUNT == 7,
+              "steppedLineSpacing walks the ramp by value: keep the steps in order, and this count updated");
+static_assert(steppedLineSpacing(CrossPointSettings::LINE_SPACING_100, -1) == CrossPointSettings::LINE_SPACING_100,
               "A step below the tightest slot must clamp, not wrap to the widest");
-static_assert(steppedLineSpacing(CrossPointSettings::WIDEST, +1) == CrossPointSettings::WIDEST,
+static_assert(steppedLineSpacing(CrossPointSettings::LINE_SPACING_175, +1) == CrossPointSettings::LINE_SPACING_175,
               "A step above the widest slot must clamp, not wrap to the tightest");
-static_assert(steppedLineSpacing(CrossPointSettings::NORMAL, +1) == CrossPointSettings::WIDE, "Normal + 1 == Wide");
-static_assert(steppedLineSpacing(CrossPointSettings::NORMAL, -1) == CrossPointSettings::TIGHT, "Normal - 1 == Tight");
-static_assert(steppedLineSpacing(CrossPointSettings::WIDE, +1) == CrossPointSettings::WIDER, "Wide + 1 == Wider");
-static_assert(steppedLineSpacing(CrossPointSettings::WIDER, +1) == CrossPointSettings::WIDEST, "Wider + 1 == Widest");
+static_assert(steppedLineSpacing(CrossPointSettings::LINE_SPACING_130, +1) == CrossPointSettings::LINE_SPACING_145,
+              "+30% + 1 == +45%");
+static_assert(steppedLineSpacing(CrossPointSettings::LINE_SPACING_130, -1) == CrossPointSettings::LINE_SPACING_120,
+              "+30% - 1 == +20%");
 
 struct PageTurnResult {
   bool prev;

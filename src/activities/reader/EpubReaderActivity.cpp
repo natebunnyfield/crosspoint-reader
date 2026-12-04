@@ -846,7 +846,7 @@ void EpubReaderActivity::stepReaderLineSpacing(const int delta) {
   const uint8_t next = ReaderUtils::steppedLineSpacing(current, delta);
 
   if (next == current) {
-    // At an end of the three-slot ramp: nothing to persist (Resource Protocol 8 — no settings
+    // At an end of the ramp: nothing to persist (Resource Protocol 8 — no settings
     // write without a value change) and nothing to re-paginate. Deliberately no
     // requestUpdate() either: a full e-ink pass to redraw an identical page is exactly the
     // flash the owner asked to be removed from the font-resize path.

@@ -846,6 +846,8 @@ void setupDisplayAndFonts(bool seamless = false) {
   }
   fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
+  // Reading faces carry their point size: line spacing is a percentage of it (upstream 072b6fc74).
+  librefranklinReader14FontFamily.setPointSize(14);
   renderer.insertFont(LIBREFRANKLIN_READER_14_FONT_ID, librefranklinReader14FontFamily);
   // Registered unguarded, matching where the families are now defined. The
   // Editor Font picker's availability mark is literally
@@ -946,6 +948,11 @@ void setupDisplayAndFonts(bool seamless = false) {
   LOG_INF("FONT", "Built-in reader hi-res companions registered at %dx", (int)cp::renderScale());
 #endif
 #ifndef OMIT_FONTS
+  librefranklinReader8FontFamily.setPointSize(8);
+  librefranklinReader10FontFamily.setPointSize(10);
+  librefranklinReader12FontFamily.setPointSize(12);
+  librefranklinReader16FontFamily.setPointSize(16);
+  librefranklinReader18FontFamily.setPointSize(18);
   renderer.insertFont(LIBREFRANKLIN_READER_8_FONT_ID, librefranklinReader8FontFamily);
   renderer.insertFont(LIBREFRANKLIN_READER_10_FONT_ID, librefranklinReader10FontFamily);
   renderer.insertFont(LIBREFRANKLIN_READER_12_FONT_ID, librefranklinReader12FontFamily);

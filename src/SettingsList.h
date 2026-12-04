@@ -14,6 +14,7 @@
 
 #include "CrossPointSettings.h"
 #include "ReaderFontSizes.h"
+#include "ReaderLineSpacing.h"
 #include "ReadingFontList.h"
 #include "activities/settings/SettingsActivity.h"
 #include "notes/EditorFonts.h"  // Editor font group (owner ruling 2026-08-05)
@@ -536,19 +537,12 @@ inline void buildBaseSettings(Sink& v) {
   // that steps it on-device, and deleting a live gesture's backing value
   // would have been silent capability removal.
   //
-  // The labels are indexed BY ENUM VALUE, not pushed in list order, so a
-  // reordered LINE_COMPRESSION can never silently re-point a saved
-  // settings.json at a different spacing.
-  {
-    std::vector<StrId> spacingLabels(CrossPointSettings::LINE_COMPRESSION_COUNT);
-    spacingLabels[CrossPointSettings::TIGHT] = StrId::STR_TIGHT;
-    spacingLabels[CrossPointSettings::NORMAL] = StrId::STR_NORMAL;
-    spacingLabels[CrossPointSettings::WIDE] = StrId::STR_WIDE;
-    spacingLabels[CrossPointSettings::WIDER] = StrId::STR_WIDER;
-    spacingLabels[CrossPointSettings::WIDEST] = StrId::STR_WIDEST;
-    v.push_back(SettingInfo::Enum(StrId::STR_LINE_SPACING, &CrossPointSettings::lineSpacing, std::move(spacingLabels),
-                                  "lineSpacing", StrId::STR_CAT_READER));
-  }
+  // Space added between lines as a percent of font size, 0% .. +75% (upstream 072b6fc74). Labels come
+  // from LINE_SPACING_IDS, indexed by enum value. Saved as "lineHeight": the fork's old "lineSpacing"
+  // held a Tight..Widest index and is ignored, so a card from before reads at the default.
+  v.push_back(SettingInfo::Enum(StrId::STR_LINE_SPACING, &CrossPointSettings::lineSpacing,
+                                std::vector<StrId>(std::begin(LINE_SPACING_IDS), std::end(LINE_SPACING_IDS)),
+                                "lineHeight", StrId::STR_CAT_READER));
   // Justified Text (owner ruling 2026-08-24: "make justified or ragged right
   // character count an ios app setting"). The DECISION stays automatic -- the
   // measure still decides, per block -- and this row sets the character count

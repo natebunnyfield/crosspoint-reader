@@ -12,6 +12,7 @@
 #include "I18nKeys.h"
 #include "JustifyThresholdMigration.h"
 #include "ReaderFontSizes.h"
+#include "ReaderLineSpacing.h"
 #include "SettingsList.h"
 #include "fontIds.h"
 #include "notes/EditorFonts.h"
@@ -75,8 +76,8 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   // lineSpacing is NOT hand-written any more. It was, for as long as it had no
   // row -- a getter-less field the generic loop above would have skipped. The
   // 2026-08-24 Typography ruling gave it a row again, with a valuePtr and the
-  // key "lineSpacing", so that loop carries it and a second write here would be
-  // two writers of one key.
+  // key "lineSpacing" (since 2026-12-04 "lineHeight", upstream 072b6fc74), so that loop carries it and a
+  // second write here would be two writers of one key.
   // The resolved point size is written too, and is what pre-slot firmware reads
   // back from "fontSize" if this card is moved to an older build.
   doc["fontSize"] = fontPointSize;
@@ -270,10 +271,9 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     justifyThresholdChars = jt.threshold;
     if (jt.needsResave) needsResave = true;
   }
-  // lineSpacing is loaded by the generic ENUM path above now that it has a row
-  // again (see toJson). That path clamps against enumCount() -- 3, the same
-  // LINE_COMPRESSION_COUNT this used -- and falls back to the field's own
-  // initializer, which is NORMAL. Byte-for-byte what the hand-written pair did.
+  // lineSpacing is loaded by the generic ENUM path above under the key "lineHeight" (see toJson). That
+  // path clamps against enumCount() -- LINE_COMPRESSION_COUNT -- and falls back to the field's own
+  // initializer, DEFAULT_LINE_SPACING.
   // SD card font family name — not in SettingsList, load manually
   const char* sfn = doc["sdFontFamilyName"] | "";
   strncpy(sdFontFamilyName, sfn, sizeof(sdFontFamilyName) - 1);
@@ -403,26 +403,10 @@ void CrossPointSettings::applyLigaturePreference() const {
 }
 
 float CrossPointSettings::getReaderLineCompression() const {
-  // One ramp for every family. SD fonts always used these values ("the most
-  // neutral", tuned against Bookerly), and the built-in fallback is Libre
-  // Franklin, whose uniform-slot leading was derived under the same ramp — the
-  // separate Noto Sans ramp went with that family's removal.
-  // Steps widen as they go: 0.05, 0.10, 0.15, 0.20. Even increments read as
-  // ever-smaller changes at the loose end, because what the eye judges is the
-  // RATIO between successive settings, not the difference.
-  switch (lineSpacing) {
-    case TIGHT:
-      return 0.95f;
-    case NORMAL:
-    default:
-      return 1.0f;
-    case WIDE:
-      return 1.1f;
-    case WIDER:
-      return 1.25f;
-    case WIDEST:
-      return 1.45f;
-  }
+  // A multiplier of the reading face's point size in pixels (GfxRenderer::getLineHeight), one ramp for
+  // every family (upstream 072b6fc74). Out-of-range bytes (the web API writes the byte directly) read
+  // as the default.
+  return LINE_SPACING_MULTIPLIERS[lineSpacing < LINE_COMPRESSION_COUNT ? lineSpacing : DEFAULT_LINE_SPACING];
 }
 
 unsigned long CrossPointSettings::getSleepTimeoutMs() const {

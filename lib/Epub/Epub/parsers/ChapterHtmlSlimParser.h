@@ -126,6 +126,7 @@ class ChapterHtmlSlimParser {
   // needs to FIT as the last line of a page (see placeLineOnPage).
   int lineAdvanceOf(const TextBlock& line) const;
   int lineFitExtentOf(const TextBlock& line) const;
+  int lastLineGlyphBottom() const;
 
   // Line Grid (2026-08-22, spec.lineGridEnabled): rounds currentPageNextY UP
   // to the next whole line-height multiple. No-op when the option is off.

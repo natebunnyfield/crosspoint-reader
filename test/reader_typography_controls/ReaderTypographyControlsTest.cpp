@@ -8,15 +8,12 @@
 //    two ever disagree the hint says "Toggle" and a dialog opens anyway, which
 //    is worse than either behaviour on its own, so they are pinned together.
 //
-// 2. THE LINE SPACING RAMP IS APPEND-ONLY. Every slot is a persisted index,
-//    written into settings.json AND into every cached section file's render
-//    spec. Inserting a step in the middle re-points saved preferences at a
-//    different leading and silently re-paginates books nobody touched, so the
-//    three original slots are pinned to the multipliers they shipped with. The
-//    ramp is read out of CrossPointSettings.cpp AS TEXT, the same way
-//    test/reader_font_sizes reads the font ramp and for the same reason:
-//    linking getReaderLineCompression() drags in the settings singleton,
-//    ArduinoJson and HalStorage for a question about a `switch`.
+// 2. THE LINE SPACING RAMP (upstream 072b6fc74, owner ruling 2026-12-04). Every
+//    slot is a persisted index, written into settings.json and into every
+//    cached section file's render spec, and the reader's chord steps it by
+//    value, so the ramp must widen in enum order. The slots are the percents
+//    their labels say, and the default is +30%, the step that matches the
+//    fork's old Normal page.
 //
 // steppedLineSpacing itself needs no case here -- ReaderUtils.h carries
 // static_asserts over every end and interior step of the ramp, so a slot
@@ -25,11 +22,13 @@
 #include <gtest/gtest.h>
 
 #include <fstream>
+#include <iterator>
 #include <regex>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "ReaderLineSpacing.h"
 #include "activities/settings/SettingRowUi.h"
 
 namespace {
@@ -82,65 +81,39 @@ TEST(TwoChoicesIsAToggle, ToggleRowsWereAlreadyInPlaceAndStayThatWay) {
 
 // --- The line spacing ramp -------------------------------------------------
 
-namespace {
-
-// The multipliers, in enum order, lifted out of getReaderLineCompression().
-std::vector<float> rampFromSource() {
-  const std::string src = readSource("src/CrossPointSettings.cpp");
-  const size_t begin = src.find("float CrossPointSettings::getReaderLineCompression()");
-  EXPECT_NE(begin, std::string::npos) << "getReaderLineCompression() not found";
-  const size_t end = src.find("\n}", begin);
-  const std::string body = src.substr(begin, end - begin);
-
-  // Every slot appears as `case NAME:` followed by its `return N.NNf;`. Read
-  // them in the order the enum declares, so a case that is present but wired to
-  // the wrong value is caught rather than averaged away.
-  const char* names[] = {"TIGHT", "NORMAL", "WIDE", "WIDER", "WIDEST"};
-  std::vector<float> ramp;
-  for (const char* name : names) {
-    const size_t at = body.find(std::string("case ") + name + ":");
-    EXPECT_NE(at, std::string::npos) << "no case for " << name;
-    if (at == std::string::npos) continue;
-    std::smatch m;
-    const std::string rest = body.substr(at);
-    // EXPECT, not ASSERT: this helper returns a value, so it cannot use the
-    // fatal form. A missing return is reported and the slot simply goes
-    // unrecorded, which the size check in the caller then fails on.
-    if (!std::regex_search(rest, m, std::regex(R"(return\s+([0-9]*\.?[0-9]+)f;)"))) {
-      ADD_FAILURE() << "no return for " << name;
-      continue;
-    }
-    ramp.push_back(std::stof(m[1].str()));
-  }
-  return ramp;
-}
-
-}  // namespace
-
 TEST(LineSpacingRamp, EverySlotIsWiredAndTheRampOnlyWidens) {
-  const std::vector<float> ramp = rampFromSource();
-  ASSERT_EQ(ramp.size(), static_cast<size_t>(CrossPointSettings::LINE_COMPRESSION_COUNT))
-      << "a slot was added to LINE_COMPRESSION without a multiplier, so it falls through to "
-         "the default and reads as Normal";
-  for (size_t i = 1; i < ramp.size(); i++) {
-    EXPECT_GT(ramp[i], ramp[i - 1]) << "slot " << i << " is not wider than the one before it; "
-                                    << "the chord steps this ramp by value, so its order IS the enum's";
+  ASSERT_EQ(std::size(LINE_SPACING_MULTIPLIERS), static_cast<size_t>(CrossPointSettings::LINE_COMPRESSION_COUNT));
+  for (size_t i = 1; i < std::size(LINE_SPACING_MULTIPLIERS); i++) {
+    EXPECT_GT(LINE_SPACING_MULTIPLIERS[i], LINE_SPACING_MULTIPLIERS[i - 1])
+        << "slot " << i << " is not wider than the one before it; the chord steps this ramp by value";
   }
 }
 
-TEST(LineSpacingRamp, TheOriginalThreeSlotsKeepTheMeaningTheyShippedWith) {
-  const std::vector<float> ramp = rampFromSource();
-  ASSERT_GE(ramp.size(), 3u);
-  // These three are in settings.json files and in cached section files in the
-  // wild. Changing one re-leads books whose owner changed nothing.
-  EXPECT_FLOAT_EQ(ramp[CrossPointSettings::TIGHT], 0.95f);
-  EXPECT_FLOAT_EQ(ramp[CrossPointSettings::NORMAL], 1.0f);
-  EXPECT_FLOAT_EQ(ramp[CrossPointSettings::WIDE], 1.1f);
+TEST(LineSpacingRamp, EachSlotIsThePercentItsLabelSays) {
+  // 0%, +10%, +20%, +30%, +45%, +60%, +75% of the point size, upstream's seven steps.
+  const float expected[] = {1.0f, 1.1f, 1.2f, 1.3f, 1.45f, 1.6f, 1.75f};
+  ASSERT_EQ(std::size(expected), std::size(LINE_SPACING_MULTIPLIERS));
+  for (size_t i = 0; i < std::size(expected); i++) EXPECT_FLOAT_EQ(LINE_SPACING_MULTIPLIERS[i], expected[i]) << i;
+  EXPECT_EQ(LINE_SPACING_IDS[CrossPointSettings::LINE_SPACING_100], StrId::STR_SPACING_0_PERCENT);
+  EXPECT_EQ(LINE_SPACING_IDS[CrossPointSettings::LINE_SPACING_175], StrId::STR_SPACING_PLUS_75_PERCENT);
+}
+
+TEST(LineSpacingRamp, TheDefaultIsThirtyPercent) {
+  // Measured 2026-12-03 (docs/upstream-rendering-parts-2026-12-03.md): +30% gives Edgar 14 the 38 px
+  // pitch the fork's old Normal had, so a fresh install's page does not move. Upstream's is +20%.
+  EXPECT_EQ(CrossPointSettings::DEFAULT_LINE_SPACING, CrossPointSettings::LINE_SPACING_130);
+  EXPECT_FLOAT_EQ(LINE_SPACING_MULTIPLIERS[CrossPointSettings::DEFAULT_LINE_SPACING], 1.3f);
+}
+
+TEST(LineSpacingRamp, TheSettingIsSavedUnderItsNewKey) {
+  // The old "lineSpacing" byte indexed Tight..Widest; read as a percent slot it would re-lead every
+  // book. Under the new key an old card reads at the default instead.
+  const std::string list = readSource("src/SettingsList.h");
+  EXPECT_NE(list.find("\"lineHeight\", StrId::STR_CAT_READER"), std::string::npos);
+  EXPECT_EQ(list.find("\"lineSpacing\", StrId::STR_CAT_READER"), std::string::npos);
 }
 
 TEST(LineSpacingRamp, TheWideEndIsWorthHaving) {
-  const std::vector<float> ramp = rampFromSource();
-  // The reason the ramp grew at all: 1.1 was the whole of "more air", which is
-  // tighter than ordinary printed fiction and well short of large-print.
-  EXPECT_GE(ramp.back(), 1.4f) << "the widest slot should be a genuinely roomy page, not a nudge";
+  EXPECT_GE(LINE_SPACING_MULTIPLIERS[std::size(LINE_SPACING_MULTIPLIERS) - 1], 1.4f)
+      << "the widest slot should be a genuinely roomy page, not a nudge";
 }

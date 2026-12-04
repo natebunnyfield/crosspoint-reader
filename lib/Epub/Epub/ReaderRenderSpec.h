@@ -92,6 +92,10 @@ struct ReaderRenderSpec {
       h ^= v;
       h *= 16777619u;
     };
+    // Bump when the same field values lay out differently. 1: upstream 072b6fc74, line spacing
+    // multiplies the point size and a multiplier value of 1.0 no longer means what it did.
+    constexpr uint32_t LAYOUT_FINGERPRINT_VERSION = 1;
+    mix(LAYOUT_FINGERPRINT_VERSION);
     uint32_t compressionBits = 0;
     static_assert(sizeof(compressionBits) == sizeof(lineCompression), "float32 assumed");
     __builtin_memcpy(&compressionBits, &lineCompression, sizeof(compressionBits));

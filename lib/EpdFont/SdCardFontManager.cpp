@@ -111,6 +111,8 @@ int SdCardFontManager::loadFile(const SdCardFontFileInfo& file, const char* fami
                            font->getEpdFont(font->resolveStyle(EpdFontFamily::BOLD)),
                            font->getEpdFont(font->resolveStyle(EpdFontFamily::ITALIC)),
                            font->getEpdFont(font->resolveStyle(EpdFontFamily::BOLD_ITALIC)));
+  // Line spacing is a percentage of this (upstream 072b6fc74).
+  fontFamily.setPointSize(file.pointSize);
   renderer.insertFont(fontId, fontFamily);
 
 #if CROSSPOINT_RENDER_SCALE > 1

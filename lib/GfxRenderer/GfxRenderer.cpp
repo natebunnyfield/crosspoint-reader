@@ -3396,6 +3396,16 @@ int GfxRenderer::getLineHeight(const int fontId) const {
 }
 
 int GfxRenderer::getLineHeight(const int fontId, const float compression) const {
+  // A reading face's line pitch is its point size (at FONT_RASTER_DPI) times the spacing, not its
+  // advanceY (upstream 072b6fc74): every family spaces alike at one size and one setting. A face
+  // with no point size (UI, editor) keeps advanceY times the factor.
+  const auto fontIt = fontMap.find(fontId);
+  if (fontIt == fontMap.end()) {
+    LOG_ERR("GFX", "Font %d not found", fontId);
+    return 0;
+  }
+  const float sizePx = fontIt->second.getSizeInPixels();
+  if (sizePx > 0.0f) return static_cast<int>(sizePx * compression + 0.5f);
   return static_cast<int>(getLineHeight(fontId) * compression + 0.5f);
 }
 

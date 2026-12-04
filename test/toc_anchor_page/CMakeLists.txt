@@ -13,6 +13,7 @@ set(CP_PREVIEW "${REPO_ROOT}/tools/calendar_preview")
 
 add_executable(TocAnchorPageTest
   TocAnchorPageTest.cpp
+  LineSpacingGuardTest.cpp
   ${REPO_ROOT}/lib/Epub/Epub/parsers/ChapterHtmlSlimParser.cpp
   ${REPO_ROOT}/lib/Epub/Epub/parsers/TableCellLabel.cpp
   ${REPO_ROOT}/lib/Epub/Epub/parsers/XmlEncodingSupport.cpp
