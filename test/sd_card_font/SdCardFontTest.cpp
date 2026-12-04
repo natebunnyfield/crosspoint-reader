@@ -316,6 +316,22 @@ TEST(SdCardFontTest, BitmapAllocationRetriesAfterEvictingRebuildableAdvances) {
   }
 }
 
+// Upstream c6a2e3113: an italic-only font keeps style 2 in slot 0 of the compact
+// style array (upstream b912e0009); the advance table must build for it.
+TEST(SdCardFontTest, AdvancesBuildForAStyleStoredInAnotherSlot) {
+  makeFont();
+  sdFontTestFile[32] = 2;
+  SdCardFont font;
+  ASSERT_TRUE(font.load("fixture"));
+  ASSERT_TRUE(font.hasStyle(2));
+  ASSERT_FALSE(font.hasStyle(0));
+  const auto text = page(FIRST, 100);
+  ASSERT_EQ(0, font.buildAdvanceTable(text.c_str(), 1 << 2));
+  for (uint32_t cp = FIRST; cp < FIRST + 100; ++cp) {
+    EXPECT_EQ(32 << 4, font.getAdvance(cp, 2));
+  }
+}
+
 // Upstream 83df537d1: once every requested table holds ADVANCE_CACHE_LIMIT
 // (768) entries, a further build has nothing to add and must not allocate its
 // codepoint scratch. Fails on the old code (one 1 KB scratch per call).
