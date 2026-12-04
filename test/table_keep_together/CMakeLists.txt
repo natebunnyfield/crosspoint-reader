@@ -72,7 +72,7 @@ add_executable(TableKeepTogetherTest
 
 # Verbatim from platformio.ini's [env] build_flags -- expat is configured by
 # -D, so a host build that omits these is not the parser the firmware ships.
-target_compile_definitions(TableKeepTogetherTest PRIVATE XML_GE=0 XML_CONTEXT_BYTES=1024 XML_POOR_ENTROPY)
+target_compile_definitions(TableKeepTogetherTest PRIVATE XML_GE=0 XML_CONTEXT_BYTES=0 XML_POOR_ENTROPY)
 
 target_compile_options(TableKeepTogetherTest PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:-include$<SEMICOLON>Arduino.h>

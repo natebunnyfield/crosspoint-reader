@@ -71,7 +71,7 @@ add_executable(ChapterJumpTest
   ${REPO_ROOT}/lib/expat/xmltok.c
 )
 
-target_compile_definitions(ChapterJumpTest PRIVATE XML_GE=0 XML_CONTEXT_BYTES=1024 XML_POOR_ENTROPY
+target_compile_definitions(ChapterJumpTest PRIVATE XML_GE=0 XML_CONTEXT_BYTES=0 XML_POOR_ENTROPY
   CROSSPOINT_TEST_EPUB_DIR="${REPO_ROOT}/test/epubs")
 
 target_compile_options(ChapterJumpTest PRIVATE
