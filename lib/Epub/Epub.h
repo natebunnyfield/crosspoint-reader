@@ -7,6 +7,8 @@
 #include <unordered_map>
 #include <vector>
 
+class ZipFile;
+
 #include "Epub/BookMetadataCache.h"
 #include "Epub/css/CssParser.h"
 
@@ -29,6 +31,10 @@ class Epub {
   std::unique_ptr<CssParser> cssParser;
   // CSS files
   std::vector<std::string> cssFiles;
+  // While load() builds the cache, the one archive every lookup and read shares (upstream 1a9fdc10d), so the
+  // container, OPF, CSS discovery, book-notes scan and TOC passes do not each reopen the file and its central
+  // directory. Null otherwise; then every call opens its own, as before.
+  mutable ZipFile* buildZip = nullptr;
 
   bool findContentOpfFile(std::string* contentOpfFile) const;
   bool parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, bool writeSpineEntries = true);

@@ -238,7 +238,8 @@ void Epub::scanZipForBookNotes() const {
   // so a warm open pays nothing.
   bool sawEncryption = false;
   bool sawFont = false;
-  ZipFile(filepath).enumerateFilePaths([&](std::string_view path) {
+  ZipFile localZip(filepath);
+  (buildZip ? *buildZip : localZip).enumerateFilePaths([&](std::string_view path) {
     if (!sawEncryption && path == "META-INF/encryption.xml") {
       sawEncryption = true;
     }
@@ -263,7 +264,8 @@ void Epub::scanZipForBookNotes() const {
 
 void Epub::discoverCssFilesFromZip() {
   const std::string& opfDir = contentBasePath;
-  ZipFile zf(filepath);
+  ZipFile localZip(filepath);
+  ZipFile& zf = buildZip ? *buildZip : localZip;
 
   if (!zf.enumerateFilePaths([&](std::string_view filePath) {
         if (!opfDir.empty() && filePath.find(opfDir) != 0) {
@@ -630,6 +632,15 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss) {
     return false;
   }
 
+  // Keep the build's size lookups and reads on one open archive (upstream 1a9fdc10d). The guard clears the
+  // pointer on every return below; the ZipFile closes in its destructor.
+  ZipFile zip(filepath);
+  struct BuildZipGuard {
+    ZipFile*& slot;
+    ~BuildZipGuard() { slot = nullptr; }
+  } buildZipGuard{buildZip};
+  if (zip.open()) buildZip = &zip;
+
   // OPF Pass
   const uint32_t opfStart = millis();
   BookMetadataCache::BookMetadata bookMetadata;
@@ -680,6 +691,10 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss) {
   if (!bookMetadataCache->endTocPass()) {
     LOG_ERR("EBP", "Could not end writing toc pass");
     return false;
+  }
+  if (buildZip) {
+    buildZip = nullptr;
+    zip.close();
   }
   LOG_DBG("EBP", "TOC pass completed in %lu ms", millis() - tocStart);
 
@@ -1040,6 +1055,10 @@ bool Epub::readItemContentsToStream(const std::string& itemHref, Print& out, con
   }
 
   const std::string path = FsHelpers::normalisePath(itemHref);
+  if (buildZip) {
+    buildZip->restartMemberSearch();
+    return buildZip->readFileToStream(path.c_str(), out, chunkSize, allowEarlyStop);
+  }
   return ZipFile(filepath).readFileToStream(path.c_str(), out, chunkSize, allowEarlyStop);
 }
 
@@ -1061,6 +1080,10 @@ bool Epub::extractItemToFile(const std::string& itemHref, const std::string& des
 
 bool Epub::getItemSize(const std::string& itemHref, size_t* size) const {
   const std::string path = FsHelpers::normalisePath(itemHref);
+  if (buildZip) {
+    buildZip->restartMemberSearch();
+    return buildZip->getInflatedFileSize(path.c_str(), size);
+  }
   return ZipFile(filepath).getInflatedFileSize(path.c_str(), size);
 }
 
