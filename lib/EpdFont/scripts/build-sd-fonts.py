@@ -1416,6 +1416,7 @@ def main():
         shutil.rmtree(output_base)
 
     output_base.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(EPDFONTS_DIR.parent.parent / "licenses/fonts.txt", output_base / "LICENSE")
 
     # Resolve the fallback faces this run needs, before the parallel build
     # phase: workers would otherwise race on the same download cache path. Fail

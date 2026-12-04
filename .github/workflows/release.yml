@@ -115,6 +115,9 @@ jobs:
       - name: Build CrossPoint
         run: pio run -e gh_release
 
+      - name: Prepare license asset
+        run: python3 scripts/build_release_license.py --env gh_release --output .pio/build/gh_release/LICENSE
+
       - name: Upload Artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -125,3 +128,4 @@ jobs:
             .pio/build/gh_release/firmware.elf
             .pio/build/gh_release/firmware.map
             .pio/build/gh_release/partitions.bin
+            .pio/build/gh_release/LICENSE

@@ -53,6 +53,9 @@ jobs:
           echo "binary=$(python3 -c 'from cpfont_version import CPFONT_VERSION; print(CPFONT_VERSION)')" >> "$GITHUB_OUTPUT"
           echo "metadata=$(python3 -c 'from cpfont_version import FONTS_MANIFEST_VERSION; print(FONTS_MANIFEST_VERSION)')" >> "$GITHUB_OUTPUT"
 
+      - name: Check font notices cover the catalog
+        run: python3 test/test_font_notices.py
+
       - name: Build SD card fonts
         run: python3 lib/EpdFont/scripts/build-sd-fonts.py --clean --verbose -j 1
 
@@ -60,6 +63,7 @@ jobs:
         run: |
           mkdir -p dist
           find lib/EpdFont/scripts/output -name '*.cpfont' -exec cp {} dist/ \;
+          cp licenses/fonts.txt dist/LICENSE
 
       - name: Compute release tags
         id: tags

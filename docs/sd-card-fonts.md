@@ -554,6 +554,10 @@ Consequences worth knowing before reprovisioning:
   Rosarivo. They were repointed to Libre Franklin and Coelacanth respectively —
   nearest surviving family of the same class.
 
+The font releases include a `LICENSE` file with the original font notices.
+If you distribute font copies, keep the applicable notices with those copies.
+The source notices are in [licenses/fonts.txt](../licenses/fonts.txt).
+
 ## Installing Fonts
 
 There are three ways to install fonts.
