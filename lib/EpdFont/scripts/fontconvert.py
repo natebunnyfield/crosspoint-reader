@@ -840,8 +840,16 @@ def extract_kerning_fonttools(font_path, codepoints, ppem, pnum_subs=None):
             if pnum_subs and gname in pnum_subs:
                 glyph_to_cp[pnum_subs[gname]] = cp
 
-    # Collect raw kerning values in font design units
-    raw_kern = {}  # (left_glyph_name, right_glyph_name) -> design_units
+    # Collect raw kerning values in font design units.
+    #
+    # The legacy `kern` table and the GPOS 'kern' feature are collected
+    # SEPARATELY and overlaid, GPOS winning pair-for-pair, as
+    # fontconvert_sdcard.py does: many fonts ship the same pairs in both
+    # (DejaVu Sans does), and summing them doubles every pair (upstream
+    # 68c22f144 found the same bug here; its fix drops the legacy table
+    # outright, the fork keeps legacy-only pairs as the SD converter does).
+    raw_kern = {}   # (left_glyph_name, right_glyph_name) -> design_units
+    gpos_kern = {}  # same, GPOS only, overlaid onto raw_kern below
 
     # 1. Legacy kern table
     if 'kern' in font:
@@ -867,9 +875,12 @@ def extract_kerning_fonttools(font_path, codepoints, ppem, pnum_subs=None):
                 if lookup.LookupType == 9 and hasattr(st, 'ExtSubTable'):
                     actual = st.ExtSubTable
                 if hasattr(actual, 'Format'):
-                    _extract_pairpos_subtable(actual, glyph_to_cp, raw_kern)
+                    _extract_pairpos_subtable(actual, glyph_to_cp, gpos_kern)
 
     font.close()
+
+    # GPOS supersedes the legacy table pair-for-pair; legacy-only pairs remain.
+    raw_kern.update(gpos_kern)
 
     # Scale design-unit kerning values to 4.4 fixed-point pixels.
     scale = ppem / units_per_em
