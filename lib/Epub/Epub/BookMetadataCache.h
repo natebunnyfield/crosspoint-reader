@@ -90,8 +90,10 @@ class BookMetadataCache {
     uint16_t hrefLen;     // length for collision reduction
     int16_t spineIndex;
   };
-  std::deque<SpineHrefIndexEntry> spineHrefIndex;
-  bool useSpineHrefIndex = false;
+  // Exists only during a large EPUB's TOC pass (upstream ddadc36f0): a bare
+  // deque member holds its first node (~512 B) for every open book, and
+  // clear() keeps it. Null means createTocEntry scans the spine file.
+  std::unique_ptr<std::deque<SpineHrefIndexEntry>> spineHrefIndex;
 
   static constexpr uint16_t LARGE_SPINE_THRESHOLD = 400;
   // Spine items whose zip sizes are looked up per central-directory scan.
