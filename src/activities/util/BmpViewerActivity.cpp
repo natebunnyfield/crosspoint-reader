@@ -515,12 +515,11 @@ void BmpViewerActivity::doSetSleepCover() {
 }
 
 void BmpViewerActivity::askToSetSleepCover() {
-  // Default on Cancel: a stray second Confirm leaves the cover as it was. Existing strings only; the
-  // title is the button's own label with a question mark, the file name rides as an info line.
-  const std::string title = std::string(tr(STR_SET_SLEEP_COVER)) + "?";
+  // Default on Cancel: a stray second Confirm leaves the cover as it was. The title is a whole
+  // translated question (upstream e78f09fd1), the file name rides as an info line.
   const char* const options[2] = {tr(STR_CANCEL), tr(STR_SET_SLEEP_COVER)};
   setCoverChosen = false;
-  confirmPopup.show(title.c_str(), options, 2, 0, [this](const int idx) { setCoverChosen = idx == 1; });
+  confirmPopup.show(tr(STR_SET_SLEEP_COVER_CONFIRM), options, 2, 0, [this](const int idx) { setCoverChosen = idx == 1; });
   const size_t slash = filePath.find_last_of('/');
   confirmPopup.setInfoLines({slash == std::string::npos ? filePath : filePath.substr(slash + 1)});
   requestUpdate();

@@ -633,9 +633,8 @@ void FileManagerActivity::performMoveHere() {
 void FileManagerActivity::confirmDelete(const std::string& entry) {
   const std::string fullPath = fullPathOf(entry);
 
-  const std::string heading = tr(STR_DELETE) + std::string("? ");
   const char* options[] = {tr(STR_CANCEL), tr(STR_CONFIRM)};
-  popup.show(heading.c_str(), options, 2, 0, [this, fullPath](int idx) {
+  popup.show(tr(STR_DELETE_ITEM_CONFIRM), options, 2, 0, [this, fullPath](int idx) {
     // The confirmation popup acts on button press; if Confirm is still held
     // when we resume, swallow its release so it doesn't also act here.
     lockNextConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);

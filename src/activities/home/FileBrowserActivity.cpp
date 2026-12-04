@@ -175,9 +175,8 @@ void FileBrowserActivity::activateSelected(const bool forceDelete, const bool fr
     if (cleanBasePath.back() != '/') cleanBasePath += "/";
     const std::string fullPath = cleanBasePath + entry;
 
-    std::string heading = tr(STR_DELETE) + std::string("? ");
     const char* options[] = {tr(STR_CANCEL), tr(STR_CONFIRM)};
-    deletePopup.show(heading.c_str(), options, 2, 0, [this, fullPath](int idx) {
+    deletePopup.show(tr(STR_DELETE_ITEM_CONFIRM), options, 2, 0, [this, fullPath](int idx) {
       // The confirmation popup acts on button press; if Confirm is still
       // held when we resume, swallow its release so it doesn't also open
       // the selection here.
