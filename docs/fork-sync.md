@@ -133,6 +133,25 @@ recorded here instead.
   new AnimatedGIF dependency, a patch script and decoder RAM); recorded with
   batch 9. Batch 9 (`b912e0009`..`10709120e`) carried no GIF follow-up.
 
+- **Sleep overlay decoupled from the sleep mode (`51089beb2`) — RULED TAKE, owner 2026-12-03** ("take it
+  without showing me"). Ported in batch 10 (fork `1ef451c3b`). Upstream's landed code adds a sleep-screen
+  VALUE, Cover + Transparent (upstream 8), not a separate overlay toggle as the batch 8/9 notes assumed; the
+  fork appends it as 15, so no saved value moves and nothing resets. Later upstream commits that build on it
+  are TAKEN normally.
+
+- **Smaller SD font registry (`70b3b1a3e`) — RULED SKIP, owner 2026-12-03**, with its follow-ups. The
+  registry keeps a path string per file.
+
+- **Black & White images in EPUBs (`5d1142c18`) — RULED TAKE, owner 2026-12-03.** Ported in batch 10 (fork
+  `284ecfc41`); it brings the Images row back (System) with Display and Black & White.
+
+- **Custom sleep images scaled to the screen (`60d3c8bbd`) — RULED TAKE, scaling half only, owner
+  2026-12-03.** Ported in batch 10 (fork `48b4e832d`). Not the touch-board long-press half, which needs SDK
+  `a5d5332e8`.
+
+- **Still HELD for renders, 2026-12-03:** `0305aaa67` (Improve epub rendering; another agent is rendering
+  its parts) and `072b6fc74` (line spacing as a percentage), each with its follow-ups.
+
 - `b1d53ba81` "add orangutan translation (#2992)" — **N/A, owner ruling
   2026-08-15.** This fork ships two languages deliberately; a novelty third is
   out of scope. Declined on scope, not on risk: the commit is mechanically
@@ -367,6 +386,7 @@ Gates: `pio run -e default` (X4) SUCCESS, RAM 59,628 B (18.2%), Flash 4,881,821 
 | 7 | `50823ffa1`..`83f9cc058` (50) | 5 (`bb855ef93` `0a9077722` `aad48b40d` `d5693c321` `9dfa92ba2`; plus `7394e40fa` RULED TAKE 2026-11-28, and a read-aloud fix from the adversarial review) | 0 | ALREADY 5 (incl. `93a14afd9`, found already in the SDK pin); SKIP 31 (incl. `bbb45c39a`, dropped after review F1); NOT PORTED 2 (`fdf5f76c0`+`28971493d`, needs a heap measurement and the `unloadAll` fix; `9610da702`, needs a human look and a heap soak); the four HELD questions ruled 2026-11-28: `15503ac34` + `6d649b66f` TAKE (branch `campaign-b7b`), `d7fcc7cec` `5789260cd` `ba39565ce` SKIP. SDK pointer 119f3ed -> 65c8bd8 (one cherry-pick, branch `campaign-b7`, unpushed). Caches: section 80 -> 83 | (this push) |
 | 8 | `f2120a3f8`..`ddadc36f0` (50) | 11 (`7365c1acd` `75c1c8343` `089e7ae5f` `696fcc5c0` `cac12269c` `1bd323ddb` `130560437` `19985520b` `2a8c1ec55` `30ca03df6` `ddadc36f0`) | 2 (`e852510ff` save path only; `e78f09fd1` en/es only) | ALREADY 5; SKIP 26 (incl. upstream Picco `261726f61` `49b84fdc1`, candidates listed); HELD 6 (BLE page turner x2 (ruled SKIP 2026-12-03), NotoSerif to SD (ruled SKIP 2026-12-03), static GIF (ruled SKIP 2026-12-03), sleep overlay, epub rendering). Caches: section 83 -> 86, CSS 12 -> 13 | (not pushed) |
 | 9 | `b912e0009`..`10709120e` (50) | 9 (`b912e0009` `f8936ba67` `3e2af4878` `c6a2e3113` `8b2ba5e9f` `4663d1774` `9c3fbdd15` `daf0c1774` `31dc683f9`) | 2 (`83df537d1` kern-safe early exit only; `c1d99e569` exact-length check only) | ALREADY 5; SKIP 30 (incl. upstream Picco `fb2a8a8f1` `8f4d035cb`, candidates listed); HELD 4 (font registry paths, B/W images, line spacing percent, scaled sleep images). Caches: section 86 -> 88 | (not pushed) |
+| 10 | `6b863e485`..`1d3536f06` (50) + 3 ruled ports | 4 (`4042e4548` `ad53eb645` `91e9efc37` `1d3536f06`; plus ruled `51089beb2` `5d1142c18` `60d3c8bbd` (scaling half)) | 3 (`057e16a45` minify only; `42d58daaa` Spanish only; `2ec01c966` no plugin-job pool) | ALREADY 4; SKIP 37 (incl. plugins x13); HELD 2 (`37138937b` SDK bump, `136c26553` license notices). Simulator stubs on its `campaign-b10`. Caches: section 88 -> 89 | (not pushed) |
 
 
 ### FUI port (`9e3cea2e5`), 2026-11-08
@@ -1208,6 +1228,89 @@ Gates (final tree, this worktree): `pio run -e default` SUCCESS, RAM 59,924 B (1
 Home entries, 2 Settings moves), on a fresh `.pio/build-sim` build. Host tests: 1058 of 1058 pass. Against
 batch 8's recorded figures: +192 B RAM on both, Flash +2,576 B (default) and +2,400 B (Picco); batch 8's
 build was not re-made here, so that delta assumes it came from this same worktree.
+
+### Batch 10 (2026-12-03): `6b863e485`..`1d3536f06`, 50 commits, plus three ruled ports
+
+Upstream commits 101-150 after `83f9cc058`. Standing owner ruling "All of them". Branch `campaign-b10` on
+`origin/main` `e8b22ced1` (via `picco-layout`), one commit per upstream commit with `(ported from upstream
+<sha>)`, every one ported by hand in upstream order and checked with `git cherry` plus an empty
+`cherry-pick --no-commit` probe. No `freeink-sdk` pointer move. Simulator stubs on
+`crosspoint-simulator` branch `campaign-b10` (`cdbc617b` sockets and WebSocket slots, `c13fd389` WebServer
+middleware). Not pushed.
+
+- **Ruled ports (owner 2026-12-03), first on the branch:**
+  - `51089beb2` sleep overlay decoupled from the mode (fork `1ef451c3b`, "take it without showing me").
+    Upstream adds a sleep-screen value, Cover + Transparent (the book cover, with the transparent overlay
+    image drawn over it), not a separate overlay toggle as the batch 8/9 notes said. Appended as 15 after
+    Transparent (14): no saved value moves or resets. The overlay's gray pass now draws over the cover's
+    gray, and an opaque overlay pixel erases the gray beneath it (`DirectPixelWriter` `opaque`,
+    `drawBitmap` `eraseUnderInGray`); no cover falls back to the plain overlay. Set sleep cover from the
+    image viewer treats it like Transparent. New case `ImagePolarity.AnOpaqueOverlayPixelClearsTheGrayBitUnderIt`
+    (fails on the old code).
+  - `5d1142c18` Black & White images (fork `284ecfc41`). The Images row returns (System), offering Display
+    and Black & White; Placeholder and Suppress stay retired and fold to Display. Images dither 2x2 in the BW
+    pass and skip the gray planes, so the page turns like a text page; text keeps its anti-aliasing (a B/W
+    image page can defer its text gray; the deferred pass sets the same flag). The render spec maps B/W to
+    Display, so no cache bump. `FIXED_ENTRY_COUNT` 19 -> 20. New case
+    `ImagePolarity.BlackAndWhiteImagesDitherInBwAndSkipTheGrayPlanes`.
+  - `60d3c8bbd` scaled custom sleep images, scaling half (fork `48b4e832d`). A non-screen-sized sleep BMP is
+    scaled (fit or crop, per Cover Mode) and dithered once into `/.crosspoint/sleep_<hash>.bmp`. **New
+    translation unit** `lib/BmpToBmpConverter/BmpToBmpConverter.cpp`: the simulator's iOS source list must be
+    regenerated (`pio run -e simulator -t compiledb` + `gen_cmake_sources.py`; not done here). Upstream's
+    `test/bmp_to_bmp` ported (4 cases). Touch long-press half not taken (needs SDK `a5d5332e8`).
+- **TAKEN (4):** `4042e4548` captive portal on phones (fork `c399a871e`: middleware 302 for foreign Hosts in
+  hotspot mode, replacing the handleNotFound redirect WebDAV's GET pre-empted; `test/url_utils`);
+  `ad53eb645` ruby closer to browsers (fork `d93e1a7f8`, section 88 -> 89); `91e9efc37` web Fonts and
+  Settings pages with many SD families (fork `f59bba7c4`, no `vectorFonts` key); `1d3536f06` Home cover
+  stays positive after a dark-mode switch (fork `31e5cf1bc`; reachable via the Picco slide switch).
+- **PARTIAL (3):** `057e16a45` (fork `b717a6f53`): build-time rjsmin/rcssmin with the hazard check, vendored
+  in `scripts/vendor` (checksums verified); two hazards fixed in the fork's pages; compressed FilesPage
+  42,151 -> 36,968 B, Settings 5,274 -> 4,950, Fonts 2,842 -> 2,627, Home 1,388 -> 1,333. Optimizer split and
+  plugin host not taken. Follow-up `test(web)` commit: `BuildHtmlTest` fixed for the new minifier.
+  `42d58daaa` (fork `acb757467`): five Spanish strings; the fork's STR_CHARGED and STR_COVER_TRANSPARENT kept.
+  `2ec01c966` (fork `8f48b9aa2`): two WebSocket slots (`platformio.ini`), a two-minute idle close, UDP
+  discovery on a plain socket; plugin-job pool not taken.
+- **ALREADY (4):** `d663dcc6f` (fork `9b4eb9dff`), `ec17c4edd`, `ee9449e1d` (empty probes); `31e4bc57b` (the
+  fork's `BaseTheme.cpp` already holds its empty-cover code; the probe conflicted on context only).
+- **SKIP (37):** Plugins (RULED SKIP): `db9dd3916` `7990db2bb` `e93f8d1f9` `d5d0bea1d` `d9764e2b7`
+  `861683ccc` `00897520e` `c9f64d0db` `164f0995d` `e8299b5f1` `552c932b4` `308cd5221` `11767d517`.
+  Dictionary or clipping (deleted): `6b863e485` (the fork has no `drawSelectionActions`), `280895ff6`
+  (`initWithRing` has no caller; only DictZip uses the segmented ring), `b6605a518`, `ecfb24827`,
+  `5b9917136`, `aaf50e442`, `1646c178f`, `7050511d4`, `0ecc7d781` (also a padded back-tap target for a
+  control-center tap band the fork lacks), `4ef42ee1e`. TTF/vector fonts (none in the fork): `4c9ec287d`
+  (also moves the SDK), `51e0baa2c`, `e70e3f1aa`. Font downloader (absent): `5880246d9`. Portrait only:
+  `45986f29e`, `5a90f7a0f`, `5c37b1230`. About screen (absent): `5936f4850`, `44f78b5e6`, `5d7310413` (also
+  moves the SDK). Button remap activity (absent): `bb93a462c`. Screenshot (absent): `8503b7fb4`. Strings
+  absent: `551d48e7f`. Build script absent: `f2a1beda4` (`patch_pioarduino_cache.py`).
+- **Picco candidates** (upstream Picco work the fork's port lacks): SDK `0ca892a` (power the SE0400NQW47
+  panel off after every refresh) and `a666c92` (Picco displays save power between pages), both in
+  `37138937b` and not in the fork's SDK pin `65c8bd8` (`5e94fe7` battery steps is already there as
+  `a8fd0e2`); a padded header back-tap target so near-misses do not open the frontlight control center
+  (`0ecc7d781`, only relevant with a control center).
+- **HELD (2), for the owner:**
+  - `37138937b` SDK bump (eego and Picco fixes). It gives the Picco panel power-off after each refresh and
+    power saving between pages, which should lengthen battery life. It costs a `freeink-sdk` pointer move
+    over upstream SDK history the fork has not reviewed (eego commits too), so every board needs a rebuild
+    and a device check. Recommendation: cherry-pick only `0ca892a` and `a666c92` onto the fork's SDK branch,
+    then check Picco refresh and wake on the device.
+  - `136c26553` license notices. It adds license headers and a `licenses/` folder, which the fork should
+    carry as a public fork. Its `licenses/fonts.txt` lists upstream's fonts, not the fork's (Libre Franklin,
+    the SD families, the licensed editor faces stay out). Recommendation: take it with a fork-specific font
+    inventory written from `lib/EpdFont`.
+- **Still HELD for renders (owner):** `0305aaa67` and `072b6fc74`, with their follow-ups; none in this range.
+- **Caches:** section 88 -> 89 (row in `docs/file-formats.md`); CSS 13 and book.bin 14 unchanged.
+- **Adversarial review** (`docs/adversarial-review-2026-12-03-batch-10.md`): no finding survived refutation;
+  two raised and refuted. The reviewer left areas 5, 6, 9 and 10 unreported; the porter checked them by hand.
+  The gates found one break the review did not (`BuildHtmlTest`), fixed.
+- **Device behavior is UNCONFIRMED** for everything: dither and overlay on a panel, captive portal on a
+  phone, ruby, heap freed (not measured), the Picco polarity case.
+
+Gates (final tree, this worktree): `pio run -e default` SUCCESS, RAM 59,628 B (18.2%), Flash 5,311,315 B
+(81.0%); `BleHidHost.cpp.o` built (525,572 B, 46 nimble entries in its `.d`). `pio run -e picco` SUCCESS, RAM
+72,024 B (22.0%), Flash 5,117,622 B (33.8%). `pio run -e simulator` SUCCESS (on the simulator's
+`campaign-b10`). `tools/latency/gate.sh` OK (14 turns, 2 Home entries, 2 Settings moves) on a fresh
+`.pio/build-sim` build. Host tests: 1069 of 1069 pass. Against batch 9: RAM -296 B (default) / -312 B (Picco),
+Flash -2,294 B / -1,884 B. `platformio.ini` changed, so every env rebuilt once.
 
 ### Backlog re-measured 2026-11-27: the campaign stopped after batch 5
 
