@@ -196,7 +196,10 @@ void WebDAVHandler::raw(WebServer& server, const String& uri, HTTPRaw& raw) {
     }
 
   } else if (raw.status == RAW_END) {
-    if (_putFile) _putFile.close();
+    // close() writes the final size: a failed close must not replace the original.
+    if (_putFile && !_putFile.close() && _putOk) {
+      failPut(500, "Write to the card failed while closing the file. The upload was discarded");
+    }
     if (_putOk) {
       if (_putExisted) Storage.remove(_putPath.c_str());
       HalFile tmp = Storage.open(_putTempPath.c_str());
@@ -889,7 +892,10 @@ void WebDAVHandler::handleCopy(WebServer& s) {
   while (srcFile.available()) {
     resetTaskWatchdogIfSubscribed();
     int bytesRead = srcFile.read(buf.get(), copyChunkSize);
-    if (bytesRead <= 0) break;
+    if (bytesRead <= 0) {
+      copyOk = bytesRead == 0;  // read() returns -1 on an SD error
+      break;
+    }
     size_t written = dstFile.write(buf.get(), bytesRead);
     if (written != (size_t)bytesRead) {
       copyOk = false;
@@ -901,6 +907,7 @@ void WebDAVHandler::handleCopy(WebServer& s) {
   dstFile.close();
 
   if (copyOk) {
+    if (dstExists) clearBookCache(dstPath.c_str());  // the old book's cache does not match the new content
     s.send(dstExists ? 204 : 201);
   } else {
     Storage.remove(dstPath.c_str());

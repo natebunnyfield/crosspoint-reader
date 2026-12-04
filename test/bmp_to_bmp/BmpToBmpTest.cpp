@@ -1,6 +1,7 @@
 // Custom sleep images scaled to the screen (upstream 60d3c8bbd, ported with
 // the scaling half). The host display is the X3 panel, so the portrait output
 // is W x H = 528 x 792 (times the render scale).
+#include <Bitmap.h>
 #include <BmpToBmpConverter.h>
 #include <HalDisplay.h>
 #include <HalStorage.h>
@@ -139,6 +140,40 @@ TEST_F(BmpToBmpTest, OneBitSourceStaysOneBit) {
   EXPECT_EQ(le32(out.bytes, 18), static_cast<uint32_t>(W));
   EXPECT_EQ(level(out, 3, 2), 0);
   EXPECT_EQ(level(out, 3, H - 3), 1);
+}
+
+// Upstream 3c42dfdef: the palette follows the DIB header, which is 108 or 124
+// bytes for V4/V5 files, not 40. Read from byte 54, a V5 file took its palette
+// from its own color masks.
+TEST_F(BmpToBmpTest, AV5HeaderedPaletteIsReadAfterTheHeader) {
+  constexpr uint32_t dib = 124;
+  constexpr uint32_t offset = 14 + dib + 2 * 4;
+  std::vector<uint8_t> b = {'B', 'M'};
+  put32(b, offset + 4);
+  put32(b, 0);
+  put32(b, offset);
+  put32(b, dib);
+  put32(b, 4);  // width
+  put32(b, 1);  // height
+  b.insert(b.end(), {1, 0, 8, 0});
+  for (int i = 0; i < 6; ++i) put32(b, i == 4 ? 2 : 0);  // compression .. biClrImportant; 2 colors
+  b.insert(b.end(), dib - 40, 0);                         // V5 masks, color space, intent
+  put32(b, 0xFFFFFF);                                     // palette 0: white
+  put32(b, 0);                                            // palette 1: black
+  b.insert(b.end(), {0, 0, 1, 1});
+  {
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(b.data()), b.size());
+  }
+  file = HalFile(std::fopen(path.c_str(), "rb"));
+  ASSERT_TRUE(static_cast<bool>(file));
+  Bitmap bitmap(file);
+  ASSERT_EQ(bitmap.parseHeaders(), BmpReaderError::Ok);
+  uint8_t gray[4] = {};
+  uint8_t row[4] = {};
+  ASSERT_EQ(bitmap.readRowGray(0, gray, row), BmpReaderError::Ok);
+  EXPECT_EQ(gray[0], 255);
+  EXPECT_EQ(gray[3], 0);
 }
 
 }  // namespace
