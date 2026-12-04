@@ -159,6 +159,7 @@ bool HomeActivity::storeCoverBuffer() {
     return false;
   }
   coverBufferSize = needed;
+  coverBufferInverted = display.isInverted();
   if (!renderer.copyRegionToBuffer(coverRectX, coverRectY, coverRectW, coverRectH, coverBuffer, coverBufferSize)) {
     free(coverBuffer);
     coverBuffer = nullptr;
@@ -473,6 +474,14 @@ void HomeActivity::render(RenderLock&&) {
   // Nor while the covers are due a redraw (coverRendered false after a thumbnail
   // was regenerated): the snapshot holds the old pixels, and a new cover drawn
   // over them can leave some showing (upstream 696fcc5c0).
+  // A cover snapshot from the other output polarity holds the other byte form (dark mode keeps images pre-inverted
+  // so they stay positive, GfxRenderer::preserveImagePolarity): pasting it back after a switch -- the Picco's
+  // slide switch flips Dark Mode with Home on screen -- showed the cover as a negative. Redraw it instead
+  // (upstream 1d3536f06).
+  if (coverBufferStored && coverBufferInverted != display.isInverted()) {
+    freeCoverBuffer();
+    coverRendered = false;
+  }
   bool bufferRestored = showCovers && coverRendered && coverBufferStored && restoreCoverBuffer();
 
   // Band spans topPadding..homeTopPadding: the cover tile starts at the fixed
