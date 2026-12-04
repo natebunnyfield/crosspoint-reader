@@ -361,7 +361,9 @@ namespace {
 //      weight change and stores the bold prefix's x, not the suffix's.
 // v89: upstream ad53eb645 (#4204). Ruby spacing and overhang follow Chromium's default
 //      (ruby-align: space-around, ruby-overhang: auto); line breaks around ruby move.
-constexpr uint8_t SECTION_FILE_VERSION = 89;
+// v90: upstream 4b6fdece1 (#4442). Headings (h1-h6) are laid out as whole words, never
+//      hyphenated. Binary layout unchanged.
+constexpr uint8_t SECTION_FILE_VERSION = 90;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

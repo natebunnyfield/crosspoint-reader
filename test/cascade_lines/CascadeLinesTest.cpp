@@ -158,7 +158,8 @@ class LoadedCss {
   std::string path_;
 };
 
-std::vector<Line> layout(const std::string& bodyHtml, const bool lineGrid = false) {
+std::vector<Line> layout(const std::string& bodyHtml, const bool lineGrid = false,
+                         const uint8_t hyphenation = linebreak::STORED_WHOLE_WORDS) {
   static LoadedCss css(kCss);
   const std::string doc =
       "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
@@ -171,7 +172,7 @@ std::vector<Line> layout(const std::string& bodyHtml, const bool lineGrid = fals
   ChapterHtmlSlimParser parser(
       nullptr, path, Gfx::instance().renderer(), LIBREFRANKLIN_READER_14_FONT_ID,
       /*smallFontId=*/0, /*lineCompression=*/1.0f, /*extraParagraphSpacing=*/true,
-      /*paragraphAlignment=*/0, kViewportWidth, kViewportHeight, /*hyphenationEnabled=*/false,
+      /*paragraphAlignment=*/0, kViewportWidth, kViewportHeight, /*hyphenationEnabled=*/hyphenation,
       /*focusReadingEnabled=*/false, /*lineGridEnabled=*/lineGrid,
       /*justifyThresholdChars=*/autojustify::THRESHOLD_CHARS,
       [&lines](std::unique_ptr<Page> page, uint16_t, uint16_t, uint32_t) {
@@ -515,4 +516,35 @@ TEST(SoftFlush, NoPageOfALongParagraphIsLeftWithASingleLine) {
   const auto sizes = pageSizes(lines);
   ASSERT_GE(sizes.size(), 2u) << "the fixture must span pages";
   for (const int count : sizes) EXPECT_GE(count, 2);
+}
+
+// Upstream 4b6fdece1: a heading is never hyphenated, whatever the setting. The
+// same run of long words, hyphenated in a paragraph (the control), keeps every
+// word whole in an <h4> and in the paragraph after it does hyphenate again.
+namespace {
+std::string longWords(const char* tag) {
+  std::string out = std::string("<") + tag + ">";
+  for (int i = 0; i < 24; i++) out += "electroencephalographically ";
+  return out + "</" + tag + ">";
+}
+bool anyLineEndsInAHyphen(const std::vector<Line>& lines, const size_t from, const size_t to) {
+  for (size_t i = from; i < to && i < lines.size(); i++) {
+    const std::string& t = lines[i].text;
+    if (!t.empty() && (t.back() == '-' || t.compare(t.size() >= 3 ? t.size() - 3 : 0, 3, "\xC2\xAD") == 0)) return true;
+  }
+  return false;
+}
+}  // namespace
+
+TEST(HeadingHyphenation, AHeadingKeepsItsWordsWholeAndTheNextParagraphHyphenates) {
+  const auto control = layout(longWords("p"), false, linebreak::STORED_HYPHENATED);
+  ASSERT_TRUE(anyLineEndsInAHyphen(control, 0, control.size()))
+      << "the fixture must hyphenate as a paragraph, or the heading case proves nothing";
+
+  const auto lines = layout(longWords("h4") + longWords("p"), false, linebreak::STORED_HYPHENATED);
+  size_t headingEnd = 0;
+  while (headingEnd < lines.size() && lines[headingEnd].alignment == CssTextAlign::Center) headingEnd++;
+  ASSERT_GT(headingEnd, 1u) << "the heading must wrap onto several centered lines";
+  EXPECT_FALSE(anyLineEndsInAHyphen(lines, 0, headingEnd));
+  EXPECT_TRUE(anyLineEndsInAHyphen(lines, headingEnd, lines.size()));
 }

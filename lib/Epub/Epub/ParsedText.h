@@ -129,6 +129,9 @@ class ParsedText {
   std::string getRubyTextAt(size_t index) const { return index < rubyTexts.size() ? rubyTexts[index] : std::string(); }
   void ensureRubyCapacity();
   void setBlockStyle(const BlockStyle& blockStyle) { this->blockStyle = blockStyle; }
+  // A linebreak:: STORED_* byte, as passed to the constructor.
+  void setHyphenationEnabled(const uint8_t mode) { hyphenationEnabled = mode; }
+  uint8_t getHyphenationEnabled() const { return hyphenationEnabled; }
   BlockStyle& getBlockStyle() { return blockStyle; }
   size_t size() const { return words.size(); }
   bool isTopSpacingSpent() const { return topSpacingSpent; }

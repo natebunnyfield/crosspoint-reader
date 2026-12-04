@@ -435,6 +435,8 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle) {
   if (currentTextBlock) {
     // already have a text block running and it is empty - just reuse it
     if (currentTextBlock->isEmpty()) {
+      // The reused block may have been created on the other side of a heading boundary.
+      currentTextBlock->setHyphenationEnabled(blockHyphenationEnabled());
       // The stack accumulates horizontal margins and text properties from ancestors.
       // Vertical margins are per-element and not inherited through the stack, but
       // container elements deposit their vertical margins on the empty block when they
@@ -485,7 +487,7 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle) {
   // starts counting from zero.
   if (currentTextBlock) chapterSourceBytes_ += currentTextBlock->sourceByteCount();
   currentTextBlock =
-      makeUniqueNoThrow<ParsedText>(extraParagraphSpacing, hyphenationEnabled, focusReadingEnabled, blockStyle);
+      makeUniqueNoThrow<ParsedText>(extraParagraphSpacing, blockHyphenationEnabled(), focusReadingEnabled, blockStyle);
   if (!currentTextBlock) {
     noteAllocationFailure("ParsedText for a new block");
     return;
@@ -2316,6 +2318,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         self->blockStyleStack.back().getCombinedBlockStyle(headerBlockStyle, BlockStyle::CombineAxis::Horizontal),
         self->viewportWidth);
     self->blockStyleStack.push_back(accumulated);
+    self->headingDepth = std::min(self->headingDepth, self->depth);
     self->startNewTextBlock(accumulated.withoutBottom());
     // h1-h3 always open a fresh page, the same way a TOC chapter boundary does
     // (flushPendingAnchor). Beyond the typographic nicety, this is what makes a
@@ -3071,6 +3074,11 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
   // Leaving bold tag
   if (self->boldUntilDepth == self->depth) {
     self->boldUntilDepth = INT_MAX;
+  }
+
+  // Leaving a heading: the block opened after it hyphenates again.
+  if (self->headingDepth == self->depth) {
+    self->headingDepth = INT_MAX;
   }
 
   // Leaving italic tag

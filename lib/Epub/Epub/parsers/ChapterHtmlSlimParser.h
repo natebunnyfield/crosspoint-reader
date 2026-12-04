@@ -39,6 +39,10 @@ class ChapterHtmlSlimParser {
   int skipUntilDepth = INT_MAX;
   int boldUntilDepth = INT_MAX;
   int italicUntilDepth = INT_MAX;
+  // Depth of the open h1-h6, INT_MAX outside one. Blocks started inside it are
+  // laid out as whole words: a title split across lines mid-word reads badly
+  // (upstream 4b6fdece1).
+  int headingDepth = INT_MAX;
   // buffer for building up words from characters, will auto break if longer than this
   // leave one char at end for null pointer
   char partWordBuffer[MAX_WORD_SIZE + 1] = {};
@@ -136,6 +140,10 @@ class ChapterHtmlSlimParser {
   uint16_t viewportWidth;
   uint16_t viewportHeight;
   uint8_t hyphenationEnabled;
+  // The line-break mode for a block starting now: whole words inside a heading.
+  uint8_t blockHyphenationEnabled() const {
+    return headingDepth == INT_MAX ? hyphenationEnabled : linebreak::STORED_WHOLE_WORDS;
+  }
   bool focusReadingEnabled;
   bool lineGridEnabled;
   // Automatic-justification threshold in characters per line
