@@ -247,9 +247,22 @@ void EpubReaderActivity::onExit() {
   }
 }
 
+// A started build runs to the end of the chapter, one bounded step per idle loop pass, so the
+// parser and its page LUT are freed soon instead of staying resident for the whole chapter
+// (upstream f8936ba67). Not in a spine whose background build failed.
 bool EpubReaderActivity::backgroundBuildWanted() const {
-  return section && section->isBuilding() &&
-         (section->isPartial() || static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD);
+  return section && section->isBuilding() && currentSpineIndex != backgroundBuildFailedSpine;
+}
+
+// Debounced state of every button. Covers the frame between a raw release and its debounced
+// release edge, which would otherwise run a build step before the turn (upstream f8936ba67).
+bool EpubReaderActivity::anyButtonPressed() const {
+  using Button = MappedInputManager::Button;
+  for (const Button button :
+       {Button::Back, Button::Confirm, Button::Left, Button::Right, Button::Up, Button::Down, Button::Power}) {
+    if (mappedInput.isPressed(button)) return true;
+  }
+  return false;
 }
 
 bool EpubReaderActivity::buildTickHeapGate() {
@@ -406,16 +419,11 @@ void EpubReaderActivity::loop() {
     }
   }
 
-  // Drive any in-progress incremental section build forward, off the page-turn critical path,
-  // but only within a small window ahead of the reader: an unbounded build monopolized the
-  // RenderLock and locked out page turns. The build follows the reader instead, and instant
-  // reopen comes from suspendBuild() persisting the laid-out pages as a partial on exit.
-  // Skip while the render mutex is busy so we never delay a pending render; re-check
-  // isBuilding() under the lock since render() may have just finished it.
-  // While extending a partial (rebuild from a previous session), pageCount is pinned at the
-  // partial's watermark until the build catches up, so the window check would wrongly read
-  // "far enough ahead" and stall the build at 0 pages -- then the first turn past the
-  // watermark re-parses the whole chapter synchronously. Keep ticking until it finalizes.
+  // Drive any in-progress incremental section build forward, off the page-turn critical path:
+  // a bounded step (BACKGROUND_BUILD_PAGES_PER_TICK) per loop pass, until the chapter is built
+  // and the parser freed (upstream f8936ba67). Skip while the render mutex is busy so we never
+  // delay a pending render; re-check isBuilding() under the lock since render() may have just
+  // finished it.
   {
     // Checked entirely under the lock: render() may finalize the build at any
     // moment, and buildSomeMore() on a finished build would fail and wrongly reset
@@ -424,7 +432,7 @@ void EpubReaderActivity::loop() {
     // already running stops at its next parse step (survey #12).
     RenderLock lock(RenderLock::Mode::Try);
     if (lock.ownsLock() && backgroundBuildWanted() && queuedTurns.load() == 0 && !gpio.isButtonContactClosed() &&
-        buildTickHeapGate()) {
+        !anyButtonPressed() && buildTickHeapGate()) {
       // A build step can lend the framebuffer (image probes), which hands it back white while the
       // panel still shows the page; redraw so nothing is later painted over the blank buffer.
       const uint32_t loansBefore = renderer.frameBufferLoanCount();
@@ -435,6 +443,10 @@ void EpubReaderActivity::loop() {
       }
       if (!built) {
         LOG_ERR("ERS", "Background section build failed");
+        // The error would likely recur: from now on this spine is built only as far as the
+        // reader goes, and the pages already built stay readable.
+        backgroundBuildFailedSpine = currentSpineIndex;
+        nextPageNumber = section->currentPage;
         section.reset();
         requestUpdate();
       } else if (section->isBuildComplete() && applyDeferredReposition()) {
@@ -447,13 +459,13 @@ void EpubReaderActivity::loop() {
 
   // Second chance at the deferred remap.
   //
-  // The only other call is inside the background-build tick above, which is
-  // gated on `isPartial() || pageCount < currentPage + BUILD_WINDOW_AHEAD`. The
-  // initial synchronous build in render() runs in BUILD_PAGES_PER_CHUNK (8)
-  // steps while BUILD_WINDOW_AHEAD is 5, so it routinely overshoots the window:
-  // the tick never runs, isBuildComplete() is never observed there, and the
-  // remap never fires at all. The user then lands on the old page NUMBER after a
-  // font/size change instead of the proportionally equivalent page.
+  // The only other call is inside the background-build tick above, which only
+  // sees completion when the tick itself finishes the build. When the render
+  // path finishes it instead (a synchronous build to the page being shown), the
+  // tick never observes isBuildComplete() and the remap would never fire: the
+  // user would land on the old page NUMBER after a font/size change instead of
+  // the proportionally equivalent page. (Before upstream f8936ba67 the tick also
+  // stopped five pages ahead, which made that the usual case.)
   //
   // applyDeferredReposition() self-disarms (sets cachedChapterTotalPageCount = 0)
   // and no-ops when pagination is unchanged, so this cannot double-apply or

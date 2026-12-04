@@ -161,12 +161,17 @@ class EpubReaderActivity final : public ReaderActivity {
   // any single allocation can actually have it. 16 KB also keeps the advance-table
   // batch path (16 KB scratch) viable during builds.
   static constexpr size_t BACKGROUND_BUILD_MIN_MAX_ALLOC = 16 * 1024;
-  // True while a section build is running and the reader is close enough to its
-  // watermark (or the section is a partial being extended) that a background
-  // tick should run. Reads `section`: call it under the render lock, or accept a
+  // True while a section build is running, outside a spine whose background build
+  // failed: a started build runs to the end of the chapter in idle passes, a
+  // bounded step at a time (upstream f8936ba67; it used to stop five pages ahead). Reads `section`: call it under the render lock, or accept a
   // stale read where the caller says so (skipLoopDelay()). Heap admission is the
   // separate buildTickHeapGate().
   bool backgroundBuildWanted() const;
+  // Debounced state of every button (see the .cpp).
+  bool anyButtonPressed() const;
+  // A background build failed in this spine. The error would likely recur, so from then on the
+  // spine is built only as far as the reader goes; pages already built stay readable.
+  int backgroundBuildFailedSpine = -1;
   // Gate for a background build tick: true when the heap can take parse allocations.
   // Updates buildHeapPaused as a side effect.
   bool buildTickHeapGate();
@@ -179,14 +184,6 @@ class EpubReaderActivity final : public ReaderActivity {
   // deserialization (TextBlock word vectors/strings) and glyph caching allocate
   // through throwing paths that abort() on OOM; skip deferrable work below it.
   static constexpr size_t RENDER_MIN_FREE_HEAP = 24 * 1024;
-  // How many pages to keep laid out ahead of the reader for a still-building section. A page
-  // turn is ~1s on e-ink and a page builds in ~30ms, so the reader can't out-click the builder
-  // -- a tiny buffer is enough. The background build stops once the watermark is this far
-  // ahead and resumes as the reader advances; building unbounded instead locked up input by
-  // monopolizing the RenderLock. A giant single-spine book therefore never finalizes its .bin
-  // in one sitting -- instant reopen comes from Section::suspendBuild() persisting the pages
-  // already laid out as a partial file on exit/sleep.
-  static constexpr int BUILD_WINDOW_AHEAD = 5;
   // Reopening a partial does NOT immediately restart its extension build (a whole-chapter
   // re-layout from page 0 -- minutes of background CPU + SD writes on a giant spine, wasted
   // when the reader never crosses the watermark that session). Instead loop() starts it once
@@ -286,12 +283,9 @@ class EpubReaderActivity final : public ReaderActivity {
   // it from page 0. Reverts to normal power behavior the moment the build finishes,
   // and while the build is heap-paused (no work is happening, so spinning at full
   // speed would only burn battery; the paused gate still retries every loop pass).
-  // The watermark window below MUST mirror the background-build gate in loop() (the
-  // isPartial()/BUILD_WINDOW_AHEAD test): once a first-open build has laid out its
-  // look-ahead window it parks (isBuilding() stays true but loop() stops pumping it),
-  // so keying only on isBuilding() would spin at full clock indefinitely while idle on
-  // a page -- doing no build work and blocking idle light-sleep. Gate on "a build tick
-  // will actually run this pass" instead. Read unlocked like the other power heuristics
+  // Gated on backgroundBuildWanted(), the same test the background tick in loop() uses,
+  // so the loop spins only while a tick will actually run this pass. A started build now
+  // runs to the end of the chapter, so idle light-sleep waits for that (upstream f8936ba67). Read unlocked like the other power heuristics
   // (setPowerSaving/lightSleep): a stale read costs at most one loop pass either way.
   bool skipLoopDelay() override { return !buildHeapPaused && backgroundBuildWanted(); }
 

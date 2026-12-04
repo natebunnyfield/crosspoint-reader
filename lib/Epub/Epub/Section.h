@@ -1,4 +1,5 @@
 #pragma once
+#include <deque>
 #include <BufferedFile.h>
 
 #include <functional>
@@ -48,7 +49,10 @@ class Section {
     // re-read a built page, the commit) must flush() first -- the wrapper
     // tracks the write cursor itself and a foreign seek would desynchronize it.
     std::unique_ptr<serialization::BufferedFileWriter> pageWriter;
-    std::vector<PageLutEntry> lut;
+    // A deque, so the table grows in ~0.5 KB nodes: a vector doubling past 1024
+    // pages needs one large contiguous block, and a failed growth aborts
+    // (B-070; upstream f8936ba67).
+    std::deque<PageLutEntry> lut;
     std::string parsePath;
     std::string contentBase;
     std::string imageBasePath;
