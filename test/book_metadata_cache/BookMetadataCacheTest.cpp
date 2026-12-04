@@ -140,3 +140,19 @@ TEST(BookMetadataCacheSizes, TruncatedWindowFallsBackToTheTotalBeforeIt) {
   EXPECT_EQ(cache.getCumulativeSize(64), cumulative[63]);
   EXPECT_EQ(cache.getCumulativeSize(99), cumulative[99]);  // the book total is in RAM
 }
+
+// book.bin cut short inside the spine entries before it is opened: load() refuses it, so the book rebuilds its cache
+// instead of reading a total past the end of the file (upstream 08d9d68de).
+TEST(BookMetadataCacheLoad, ASpineEntryCutShortRejectsTheCache) {
+  const ScopedTempDir tempDir;
+  const auto cacheDir = tempDir.path().string();
+  buildBook(cacheDir, 100);
+  const auto path = tempDir.path() / "book.bin";
+  std::ifstream in(path, std::ios::binary);
+  const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  const size_t href = bytes.find(chapterHref(64));
+  ASSERT_NE(href, std::string::npos);
+  std::filesystem::resize_file(path, href + chapterHref(64).size());  // item 64's size and every later entry gone
+  BookMetadataCache cache(cacheDir);
+  EXPECT_FALSE(cache.load());
+}

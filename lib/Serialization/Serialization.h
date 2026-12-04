@@ -24,6 +24,12 @@ void readPod(HalFile& file, T& value) {
   file.read(reinterpret_cast<uint8_t*>(&value), sizeof(T));
 }
 
+// Checked read: false on a short read (upstream 08d9d68de).
+template <typename T>
+bool tryReadPod(HalFile& file, T& value) {
+  return file.read(reinterpret_cast<uint8_t*>(&value), sizeof(T)) == static_cast<int>(sizeof(T));
+}
+
 inline void writeString(std::ostream& os, const std::string& s) {
   const uint32_t len = s.size();
   writePod(os, len);
@@ -74,5 +80,17 @@ inline void readString(HalFile& file, std::string& s) {
   }
   s.resize(len);
   if (len != 0) file.read(&s[0], len);
+}
+
+// Checked string read: false on a short read or a length past maxLength or the bytes left in the file.
+inline bool tryReadString(HalFile& file, std::string& s, const size_t maxLength) {
+  s.clear();
+  uint32_t len = 0;
+  if (!tryReadPod(file, len)) return false;
+  const size_t total = file.size();
+  const size_t here = file.position();
+  if (len > maxLength || here > total || total - here < len) return false;
+  s.resize(len);
+  return len == 0 || file.read(&s[0], len) == static_cast<int>(len);
 }
 }  // namespace serialization

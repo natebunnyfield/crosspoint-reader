@@ -554,22 +554,26 @@ void BookMetadataCache::createTocEntry(const std::string& title, const std::stri
 /* ============= READING / LOADING FUNCTIONS ================ */
 
 bool BookMetadataCache::load() {
+  loaded = false;
   if (!Storage.openFileForRead("BMC", cachePath + bookBinFile, bookFile)) {
     return false;
   }
 
-  uint8_t version;
-  serialization::readPod(bookFile, version);
-  if (version != BOOK_CACHE_VERSION) {
-    LOG_DBG("BMC", "Cache version mismatch: expected %d, got %d", BOOK_CACHE_VERSION, version);
+  const auto rejectCache = [&] {
     // Explicit close() required: member variable persists beyond function scope
     bookFile.close();
     return false;
+  };
+  uint8_t version = 0;
+  if (!serialization::tryReadPod(bookFile, version) || version != BOOK_CACHE_VERSION) {
+    LOG_DBG("BMC", "Cache version mismatch: expected %d, got %d", BOOK_CACHE_VERSION, version);
+    return rejectCache();
   }
 
-  serialization::readPod(bookFile, lutOffset);
-  serialization::readPod(bookFile, spineCount);
-  serialization::readPod(bookFile, tocCount);
+  if (!serialization::tryReadPod(bookFile, lutOffset) || !serialization::tryReadPod(bookFile, spineCount) ||
+      !serialization::tryReadPod(bookFile, tocCount)) {
+    return rejectCache();
+  }
 
   // VALIDATE THE HEADER NUMBERS BEFORE ANYTHING IS SIZED FROM THEM.
   //
@@ -598,24 +602,37 @@ bool BookMetadataCache::load() {
     }
   }
 
-  serialization::readString(bookFile, coreMetadata.title);
-  serialization::readString(bookFile, coreMetadata.author);
-  serialization::readString(bookFile, coreMetadata.language);
-  serialization::readString(bookFile, coreMetadata.coverItemHref);
-  serialization::readString(bookFile, coreMetadata.textReferenceHref);
+  // The five header strings end exactly where the LUTs start; anything else is a truncated or corrupt book.bin
+  // (upstream 08d9d68de), and it rebuilds rather than loading shifted fields.
+  if (!serialization::tryReadString(bookFile, coreMetadata.title, lutOffset) ||
+      !serialization::tryReadString(bookFile, coreMetadata.author, lutOffset) ||
+      !serialization::tryReadString(bookFile, coreMetadata.language, lutOffset) ||
+      !serialization::tryReadString(bookFile, coreMetadata.coverItemHref, lutOffset) ||
+      !serialization::tryReadString(bookFile, coreMetadata.textReferenceHref, lutOffset) ||
+      bookFile.position() != lutOffset) {
+    return rejectCache();
+  }
 
   // Spine entries follow the LUTs in index order. RAM keeps only every
   // SIZE_WINDOW-th cumulative size and the book total (upstream 7365c1acd); the
-  // rest stay in book.bin and are read a window at a time on demand.
+  // rest stay in book.bin and are read a window at a time on demand. Each href
+  // is skipped, not read into a string, and a short entry rejects the cache.
+  const size_t fileSize = bookFile.size();
+  const uint32_t lutSize = (static_cast<uint32_t>(spineCount) + tocCount) * sizeof(uint32_t);
+  if (!bookFile.seek(lutOffset + lutSize)) return rejectCache();
   windowStarts.clear();
   bookSize = 0;
   windowFirst = -1;
   windowStarts.reserve((spineCount + SIZE_WINDOW - 1) / SIZE_WINDOW);
-  const uint32_t lutSize = (static_cast<uint32_t>(spineCount) + tocCount) * sizeof(uint32_t);
-  bookFile.seek(lutOffset + lutSize);
   for (uint16_t i = 0; i < spineCount; i++) {
     if (i % SIZE_WINDOW == 0) windowStarts.push_back(bookSize);
-    bookSize = readSpineEntry(bookFile).cumulativeSize;
+    uint32_t hrefLen = 0;
+    int16_t tocIndex = 0;
+    if (!serialization::tryReadPod(bookFile, hrefLen) || hrefLen > fileSize - bookFile.position() ||
+        !bookFile.seekCur(hrefLen) || !serialization::tryReadPod(bookFile, bookSize) ||
+        !serialization::tryReadPod(bookFile, tocIndex)) {
+      return rejectCache();
+    }
   }
 
   loaded = true;
