@@ -16,6 +16,7 @@
 
 #include "AutoJustify.h"
 #include "BookNotes.h"
+#include "CjkBreaks.h"
 #include "KnuthPlassBreaker.h"
 #include "LineBreakMode.h"
 #include "TokenBoundary.h"
@@ -700,6 +701,10 @@ struct KnuthPlassModel {
 };
 
 }  // namespace
+
+std::vector<size_t> CjkBreaks::characterBreakByteOffsets(const std::string& text) {
+  return cjkCharacterBreakByteOffsets(text);
+}
 
 void ParsedText::addWord(std::string word, const EpdFontFamily::Style fontStyle, const bool underline,
                          const bool attachToPrevious) {
