@@ -373,7 +373,8 @@ inline void buildBaseSettings(Sink& v) {
 #endif
   //
   // 20 since 2026-12-03: Images, back for Black & White (upstream 5d1142c18).
-  constexpr size_t FIXED_ENTRY_COUNT = 20 + PICCO_ENTRY_COUNT;
+  // 21 since 2026-12-04: Show File Extensions (upstream 3a5bfac37).
+  constexpr size_t FIXED_ENTRY_COUNT = 21 + PICCO_ENTRY_COUNT;
   v.reserve(FIXED_ENTRY_COUNT);
 
   // --- Display ---
@@ -753,6 +754,11 @@ inline void buildBaseSettings(Sink& v) {
   v.push_back(SettingInfo::Enum(StrId::STR_KEYBOARD, &CrossPointSettings::keyboardLayout,
                                 {StrId::STR_KEYBOARD_DAISY, StrId::STR_KEYBOARD_GRID13, StrId::STR_KEYBOARD_QWERTY},
                                 "keyboard", StrId::STR_CAT_SYSTEM));
+  // Browse Files shows each file's extension at the end of its row; off gives
+  // the name the full row (upstream 3a5bfac37). Files that differ only by
+  // extension then look alike.
+  v.push_back(SettingInfo::Toggle(StrId::STR_SHOW_FILE_EXTENSIONS, &CrossPointSettings::showFileExtensions,
+                                  "showFileExtensions", StrId::STR_CAT_SYSTEM));
   // Filed under System, next to Time to Sleep, because that is the row it
   // qualifies: it decides what an inactivity-timeout sleep DRAWS, and while it
   // is ON the Sleep Screen setting is bypassed entirely on that path

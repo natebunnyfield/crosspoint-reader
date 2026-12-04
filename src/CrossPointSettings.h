@@ -592,6 +592,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // daisywheel ships per docs/daisywheel.md. A settings.json without the key
   // gets the ruling's default, same reasoning as systemFont above.
   uint8_t keyboardLayout = KEYBOARD_GRID13;
+  // Browse Files: each file's extension in its row's value column (0 = hide, 1 = show).
+  uint8_t showFileExtensions = 1;
   // Sunlight fading compensation
   static constexpr uint8_t fadingFix = 0;
   // Power button return from footnotes (1 = enabled, 0 = disabled)

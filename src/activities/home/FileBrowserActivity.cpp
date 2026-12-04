@@ -312,7 +312,12 @@ void FileBrowserActivity::describeRow(const int index, ListRow& row) const {
   // the fonts cannot draw (upstream f437bb506).
   row.title = utf8ComposeNfc(getFileName(files[index]));
   row.icon = UITheme::getFileIcon(files[index]);
-  row.value = getFileExtension(files[index]);
+  // With extensions hidden the row has no value column, so the name gets the
+  // full width (upstream 3a5bfac37). A name that is only an extension (".epub",
+  // " .epub") keeps it, or the row would have no visible text.
+  if (SETTINGS.showFileExtensions || row.title.find_first_not_of(' ') == std::string::npos) {
+    row.value = getFileExtension(files[index]);
+  }
 }
 
 int FileBrowserActivity::pathReserved() const {
