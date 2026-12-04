@@ -343,7 +343,11 @@ namespace {
 // the line's last token joins the next line's first, for read-aloud and Find),
 // added with the read-aloud fix for the hyphen/dash tokens of v82. Neither v82
 // nor v83 was released, so they share one number.
-constexpr uint8_t SECTION_FILE_VERSION = 83;
+// v84: upstream 75c1c8343 (#4032). CssParser::resolveStyle no longer returns an
+// empty style below 48 KB free heap, so a section built under memory pressure
+// keeps its alignment, margins, emphasis and display:none. A cached section may
+// have been laid out without its styles; the binary layout does not change.
+constexpr uint8_t SECTION_FILE_VERSION = 84;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

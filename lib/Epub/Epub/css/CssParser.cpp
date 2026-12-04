@@ -72,10 +72,6 @@ constexpr size_t MAX_UNIQUE_STYLES = 256;
 // B-031: turn an abort into degraded output. Partial styling beats a reboot.
 constexpr size_t MIN_FREE_HEAP_FOR_CSS_RULES = 32 * 1024;
 
-// Minimum free heap required to apply CSS during rendering
-// If below this threshold, we skip CSS to avoid display artifacts.
-constexpr size_t MIN_FREE_HEAP_FOR_CSS = 48 * 1024;
-
 // Maximum length for a single selector string
 // Prevents parsing of extremely long or malformed selectors
 constexpr size_t MAX_SELECTOR_LENGTH = 256;
@@ -1069,16 +1065,12 @@ CssParser::ParseResult CssParser::loadFromStream(HalFile& source) {
 // Style resolution
 
 CssStyle CssParser::resolveStyle(std::string_view tagName, std::string_view classAttr) const {
-  static bool lowHeapWarningLogged = false;
-  if (ESP.getFreeHeap() < MIN_FREE_HEAP_FOR_CSS) {
-    if (!lowHeapWarningLogged) {
-      lowHeapWarningLogged = true;
-      LOG_DBG("CSS", "Warning: low heap (%u bytes) below MIN_FREE_HEAP_FOR_CSS (%u), returning empty style",
-              ESP.getFreeHeap(), static_cast<unsigned>(MIN_FREE_HEAP_FOR_CSS));
-    }
-    return CssStyle{};
-  }
-
+  // No heap floor here (upstream 75c1c8343). Lookup borrows the stored rules
+  // (findStyle, a binary search over string_views) and merges scalar fields
+  // without allocating, so a 48 KB floor only discarded valid styles: a page
+  // laid out under memory pressure lost its alignment, margins, emphasis and
+  // display:none, and was cached that way. The floors that guard real
+  // allocations (rule growth, cache load) stay.
   CssStyle result;
 
   // 1. Apply element-level style (lowest priority).
