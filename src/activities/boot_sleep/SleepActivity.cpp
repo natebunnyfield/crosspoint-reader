@@ -781,8 +781,10 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
   if (source.parseHeaders() != BmpReaderError::Ok) return false;
   LOG_DBG("SLP", "Loading: %s", path.c_str());
 
+  // Screen-sized and already on the panel's gray levels (a 1/2-bit BMP, or a 4/8-bit one whose palette is) draws
+  // directly; anything else is converted (upstream cf27f9e3c: a native 4-bit BMP was dithered and washed out).
   const bool screenReady = source.getWidth() == renderer.getScreenWidth() &&
-                           source.getHeight() == renderer.getScreenHeight() && source.getBpp() <= 2;
+                           source.getHeight() == renderer.getScreenHeight() && source.hasNativePalette();
   if (!screenReady) {
     const bool crop = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
     // Same-sized BMPs share a byte count, so the key also carries the modification date and time.
@@ -791,7 +793,8 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
     file.getModifyDateTime(&modDate, &modTime);
     const std::string key = path + '|' + std::to_string(file.size()) + '|' + std::to_string(modDate) + '.' +
                             std::to_string(modTime) + '|' + std::to_string(renderer.getScreenWidth()) + 'x' +
-                            std::to_string(renderer.getScreenHeight()) + (crop ? "|c" : "|f");
+                            std::to_string(renderer.getScreenHeight()) + (crop ? "|c" : "|f") +
+                            (source.hasNativePalette() ? "|n" : "");  // |n: never reuse an old dithered copy
     const std::string cachePath = "/.crosspoint/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
     if (!Storage.exists(cachePath.c_str())) {
       const std::string tmpPath = cachePath + ".tmp";

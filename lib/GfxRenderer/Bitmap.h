@@ -82,6 +82,8 @@ class Bitmap {
   int getRowBytes() const { return rowBytes; }
   bool is1Bit() const { return bpp == 1; }
   uint16_t getBpp() const { return bpp; }
+  // Every palette entry sits on one of the panel's four gray levels (1- and 2-bit always do), so no dithering.
+  bool hasNativePalette() const { return nativePalette; }
 
  private:
   static uint16_t readLE16(HalFile& f);
