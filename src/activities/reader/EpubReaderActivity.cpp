@@ -1969,7 +1969,15 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   }
   const auto tPrewarm = millis();
 
-  const bool pageHasImages = page->hasImages();
+  // Black & White images (upstream 5d1142c18): the page turns as plain B/W,
+  // images dither in the B/W pass and text keeps its usual anti-aliasing.
+  const bool imageGrayscale = SETTINGS.imageRendering != CrossPointSettings::IMAGES_DISPLAY_BW;
+  struct DitherScope {
+    GfxRenderer& renderer;
+    ~DitherScope() { renderer.setDitherImagesInBw(false); }
+  } ditherScope{renderer};
+  renderer.setDitherImagesInBw(!imageGrayscale);
+  const bool pageHasImages = imageGrayscale && page->hasImages();
   const bool pageHasImagesNeedingDecode = pageHasImages && page->hasImagesNeedingDecode();
   const bool manualRefreshPending = forcedRefreshPending;
   forcedRefreshPending = false;
@@ -2323,6 +2331,13 @@ bool EpubReaderActivity::runDeferredGrayPass() {
   // Prewarm THIS page again: whatever ran since the BW frame (a cache reset
   // under heap pressure, any other page's scan) may have changed the glyph and
   // kern caches, and the gray planes must kern exactly as the BW frame did.
+  // A Black & White image page can defer its text gray (it does not count as an
+  // image page then); its images must stay out of the gray planes here too.
+  struct DitherScope {
+    GfxRenderer& renderer;
+    ~DitherScope() { renderer.setDitherImagesInBw(false); }
+  } ditherScope{renderer};
+  renderer.setDitherImagesInBw(SETTINGS.imageRendering == CrossPointSettings::IMAGES_DISPLAY_BW);
   auto scope = renderer.getFontCacheManager()->createPrewarmScope();
   page->render(renderer, fontId, grayDeferredMarginLeft, grayDeferredPaintTop);  // scan pass
   scope.endScanAndPrewarm();

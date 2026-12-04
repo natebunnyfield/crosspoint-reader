@@ -17,6 +17,7 @@
 struct DirectPixelWriter {
   uint8_t* fb;
   GfxRenderer::RenderMode mode;
+  bool ditherBw = false;       // Black & White images (upstream 5d1142c18): dither in BW, skip the gray planes
   uint16_t displayWidthBytes;  // Runtime framebuffer stride (X4: 100, X3: 99)
   // Active write target: for tiled grayscale, fb is the band scratch, originY is
   // the band's top physical row, and clipRows is the band height. Off-band
@@ -34,6 +35,7 @@ struct DirectPixelWriter {
 
   // Row-precomputed: the Y-dependent portion of the physical coords
   int rowPhyXBase, rowPhyYBase;
+  int rowLogicalY = 0;
 
   // Supersampling: one logical image pixel covers S x S framebuffer pixels, so
   // images keep exactly the size and shape they have at scale 1 (this change is
@@ -56,6 +58,7 @@ struct DirectPixelWriter {
     originY = renderer.getWriteOriginY();
     clipRows = renderer.getWriteRows();
     mode = renderer.getRenderMode();
+    ditherBw = renderer.imagesDitheredInBw();
     displayWidthBytes = renderer.getDisplayWidthBytes();
 
     const int phyW = renderer.getDisplayWidth();
@@ -113,6 +116,7 @@ struct DirectPixelWriter {
   // Call once per row before the column loop.
   // Pre-computes the Y-dependent portion so writePixel() only needs the X part.
   inline void beginRow(int logicalY) {
+    rowLogicalY = logicalY;
     rowPhyXBase = phyXBase + logicalY * S * phyXStepY;
     rowPhyYBase = phyYBase + logicalY * S * phyYStepY;
   }
@@ -190,15 +194,24 @@ struct DirectPixelWriter {
     bool state;
     switch (mode) {
       case GfxRenderer::BW:
-        draw = opaque || pixelValue < 3;
-        state = pixelValue < 3;
+        if (ditherBw) {
+          // 2x2 Bayer cell (0 2 / 3 1): dark gray inks 3 of 4 pixels, light gray 1 of 4.
+          static constexpr uint8_t BAYER[4] = {0, 2, 3, 1};
+          const uint8_t threshold = BAYER[((rowLogicalY & 1) << 1) | (logicalX & 1)];
+          state = pixelValue == 0 || (pixelValue == 1 && threshold < 3) || (pixelValue == 2 && threshold < 1);
+        } else {
+          state = pixelValue < 3;
+        }
+        draw = opaque || state;
         break;
       case GfxRenderer::GRAYSCALE_MSB:
+        if (ditherBw) return;  // the text-AA pass must leave the dithered image as drawn
         draw = (pixelValue == 1 || pixelValue == 2);
         state = !draw;
         draw = draw || opaque;
         break;
       case GfxRenderer::GRAYSCALE_LSB:
+        if (ditherBw) return;
         draw = (pixelValue == 1);
         state = !draw;
         draw = draw || opaque;

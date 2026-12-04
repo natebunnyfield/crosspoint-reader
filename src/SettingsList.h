@@ -371,7 +371,9 @@ inline void buildBaseSettings(Sink& v) {
 #else
   constexpr size_t PICCO_ENTRY_COUNT = 0;
 #endif
-  constexpr size_t FIXED_ENTRY_COUNT = 19 + PICCO_ENTRY_COUNT;
+  //
+  // 20 since 2026-12-03: Images, back for Black & White (upstream 5d1142c18).
+  constexpr size_t FIXED_ENTRY_COUNT = 20 + PICCO_ENTRY_COUNT;
   v.reserve(FIXED_ENTRY_COUNT);
 
   // --- Display ---
@@ -713,6 +715,16 @@ inline void buildBaseSettings(Sink& v) {
   v.push_back(SettingInfo::Enum(StrId::STR_REFRESH_FREQ, &CrossPointSettings::refreshCadence,
                                 {StrId::STR_REFRESH_MORE, StrId::STR_REFRESH_LESS}, "refreshCadence",
                                 StrId::STR_CAT_SYSTEM));
+  // EPUB images in gray or as a B/W dither (upstream 5d1142c18; owner ruling
+  // 2026-12-03, "take"). Black & White turns an image page like a text page,
+  // without the image grayscale refresh. Labels by enum value: the index is the
+  // persisted value. Placeholder and Suppress stay retired, so the picker shows
+  // only the two (normalizeRetiredSettings folds a stale save back to Display).
+  v.push_back(SettingInfo::Enum(StrId::STR_IMAGES, &CrossPointSettings::imageRendering,
+                                {StrId::STR_IMAGES_DISPLAY, StrId::STR_IMAGES_PLACEHOLDER, StrId::STR_IMAGES_SUPPRESS,
+                                 StrId::STR_IMAGES_DISPLAY_BW},
+                                "imageRendering", StrId::STR_CAT_SYSTEM)
+                  .withDisplaySubset({CrossPointSettings::IMAGES_DISPLAY, CrossPointSettings::IMAGES_DISPLAY_BW}));
   // The typeface the chrome itself is drawn in. Filed under System rather than
   // Reader because it is not about books: it changes headers, list rows,
   // button hints, popups and the battery readout, and leaves the reader's body

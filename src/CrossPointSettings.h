@@ -205,7 +205,16 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   enum KEYBOARD_LAYOUT { KEYBOARD_DAISY = 0, KEYBOARD_GRID13 = 1, KEYBOARD_QWERTY = 2, KEYBOARD_LAYOUT_COUNT };
 
   // Image rendering in EPUB reader
-  enum IMAGE_RENDERING { IMAGES_DISPLAY = 0, IMAGES_PLACEHOLDER = 1, IMAGES_SUPPRESS = 2, IMAGE_RENDERING_COUNT };
+  // IMAGES_DISPLAY_BW (upstream 5d1142c18) lays images out like IMAGES_DISPLAY
+  // but draws them as a B/W dither, so image pages skip the extra grayscale
+  // refresh.
+  enum IMAGE_RENDERING {
+    IMAGES_DISPLAY = 0,
+    IMAGES_PLACEHOLDER = 1,
+    IMAGES_SUPPRESS = 2,
+    IMAGES_DISPLAY_BW = 3,
+    IMAGE_RENDERING_COUNT
+  };
 
   enum TOUCH_READER_CONTROLS { TOUCH_READER_OFF = 0, TOUCH_READER_ON = 1, TOUCH_READER_CONTROLS_COUNT };
 
@@ -620,8 +629,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t moveFinishedToReadFolder = 0;
   // Short press Back goes to file browser instead of home (0 = disabled, 1 = enabled)
   static constexpr uint8_t backShortToFileBrowser = 0;
-  // Image rendering mode in EPUB reader
-  static constexpr uint8_t imageRendering = IMAGES_DISPLAY;
+  // Image rendering mode in EPUB reader. A live field again since 2026-12-03
+  // (owner ruling: take upstream's Black & White images), offering Display and
+  // Black & White only; Placeholder and Suppress stay retired
+  // (normalizeRetiredSettings).
+  uint8_t imageRendering = IMAGES_DISPLAY;
   // Touch screen reader zones/gestures on boards with a touch controller.
   static constexpr uint8_t touchReaderControls = TOUCH_READER_ON;
   // Language setting (Language enum index, default 0 = EN)

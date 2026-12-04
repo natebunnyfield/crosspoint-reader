@@ -127,6 +127,12 @@ void CrossPointSettings::normalizeRetiredSettings() {
   if (textAntiAliasing > TEXT_AA_STANDARD) textAntiAliasing = TEXT_AA_STANDARD;
   if (refreshCadence >= REFRESH_CADENCE_COUNT) refreshCadence = REFRESH_MORE;
 
+  // Images came back 2026-12-03 for Black & White (upstream 5d1142c18) with
+  // only Display and Black & White on offer. Placeholder and Suppress were
+  // retired with the row (docs/settings-reduction-plan.md), so a save that
+  // holds one, or a value past the enum, shows images again.
+  if (imageRendering != IMAGES_DISPLAY_BW) imageRendering = IMAGES_DISPLAY;
+
   // The three withdrawn calendar rows (owner ruling 2026-08-21: "keep calendar
   // and westside calendar"). Their enum values are frozen by persistence, so a
   // stale save is remapped to the classic calendar rather than left holding a
@@ -360,7 +366,9 @@ ReaderRenderSpec CrossPointSettings::readerRenderSpec(const uint16_t viewportWid
   // and the block-level decision is made in layout, not here.
   spec.hyphenationEnabled = hyphenationEnabled;
   spec.embeddedStyle = embeddedStyle != 0;
-  spec.imageRendering = imageRendering;
+  // Black & White lays out like Display, so switching between them keeps the
+  // section cache (upstream 5d1142c18).
+  spec.imageRendering = imageRendering == IMAGES_DISPLAY_BW ? static_cast<uint8_t>(IMAGES_DISPLAY) : imageRendering;
   spec.focusReadingEnabled = focusReadingEnabled != 0;
   spec.lineGridEnabled = lineGridEnabled != 0;
   // Clamped on the way OUT as well as on the way in: the web settings API

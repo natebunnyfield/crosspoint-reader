@@ -66,6 +66,7 @@ class GfxRenderer {
 
   HalDisplay& display;
   RenderMode renderMode;
+  bool ditherImagesInBw = false;
   GrayscaleAaStrength grayscaleAaStrength = AA_STANDARD;
   // Set for the duration of a render that is BOTH inverted and going to run the
   // grayscale overlay. Flips which glyph levels the BW base pass paints and
@@ -604,6 +605,11 @@ class GfxRenderer {
   // eraseUnderInGray: in a gray plane, a non-white pixel that sets no gray bit clears the bit under it, so a
   // white-keyed sleep overlay drawn over the Cover + Transparent cover's gray does not take that gray (white
   // pixels still leave the plane alone). The 1-bit path already clears under black.
+  // B/W pass: draw 2-bit image pixels as a 2x2 ordered dither instead of "any
+  // ink is black" (upstream 5d1142c18). Only for pages that get no image
+  // grayscale pass; the reader sets it per page and clears it after.
+  void setDitherImagesInBw(const bool enabled) { ditherImagesInBw = enabled; }
+  bool imagesDitheredInBw() const { return ditherImagesInBw; }
   void drawBitmap(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight, float cropX = 0, float cropY = 0,
                   bool eraseUnderInGray = false) const;
   void drawBitmap1Bit(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight) const;

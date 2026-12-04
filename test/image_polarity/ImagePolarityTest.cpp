@@ -150,6 +150,42 @@ TEST_F(ImagePolarity, AnOpaqueOverlayPixelClearsTheGrayBitUnderIt) {
   }
 }
 
+// Black & White images (upstream 5d1142c18): in the B/W pass a 2-bit image
+// pixel dithers over a 2x2 cell, dark gray inking 3 of 4 pixels and light gray
+// 1 of 4; in a gray plane it writes nothing, so the text-AA pass cannot mark
+// the dithered image gray.
+TEST_F(ImagePolarity, BlackAndWhiteImagesDitherInBwAndSkipTheGrayPlanes) {
+  struct DitherOff {
+    GfxRenderer* r;
+    ~DitherOff() { r->setDitherImagesInBw(false); }
+  } off{r};
+  r->setDitherImagesInBw(true);
+  const auto inkedCell = [&](const uint8_t value) {
+    r->clearScreen();
+    DirectPixelWriter pw;
+    pw.init(*r);
+    for (int y = 0; y < 2; y++) {
+      pw.beginRow(y);
+      for (int x = 0; x < 2; x++) pw.writePixel(x, value);
+    }
+    return cleared().count / (S * S);
+  };
+  EXPECT_EQ(inkedCell(0), 4);
+  EXPECT_EQ(inkedCell(1), 3);
+  EXPECT_EQ(inkedCell(2), 1);
+  EXPECT_EQ(inkedCell(3), 0);
+
+  r->clearScreen();
+  r->setRenderMode(GfxRenderer::GRAYSCALE_MSB);
+  DirectPixelWriter pw;
+  pw.init(*r);
+  pw.beginRow(0);
+  pw.writePixel(0, 1);
+  pw.writePixel(1, 3, true);
+  r->setRenderMode(GfxRenderer::BW);
+  EXPECT_EQ(cleared().count, 0);
+}
+
 // Invariant 4. XOR is its own inverse, which is what makes the two inversions
 // cancel on the panel in the first place.
 TEST_F(ImagePolarity, IsItsOwnInverse) {
