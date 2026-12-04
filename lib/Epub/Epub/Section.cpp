@@ -359,7 +359,9 @@ namespace {
 // dropped. Binary layout unchanged.
 // v88: upstream 31dc683f9 (#4230). Focus reading in an RTL word kerns the visual pair at the
 //      weight change and stores the bold prefix's x, not the suffix's.
-constexpr uint8_t SECTION_FILE_VERSION = 88;
+// v89: upstream ad53eb645 (#4204). Ruby spacing and overhang follow Chromium's default
+//      (ruby-align: space-around, ruby-overhang: auto); line breaks around ruby move.
+constexpr uint8_t SECTION_FILE_VERSION = 89;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
