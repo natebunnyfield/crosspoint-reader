@@ -24,6 +24,9 @@ target_include_directories(ReaderFontSizesTest BEFORE PRIVATE
   ${CP_PREVIEW}
   ${REPO_ROOT}/src
   ${REPO_ROOT}/lib/EpdFont
+  # SdCardFontRegistry.cpp includes <Memory.h> (shrinkToFit); without this the
+  # case-insensitive macOS filesystem resolves it to the C library's memory.h.
+  ${REPO_ROOT}/lib/Memory
 )
 # The suite reads repo sources, so it needs the repo root at compile time
 # rather than a path relative to whatever directory ctest happens to run in.

@@ -49,6 +49,7 @@ class SdCardFontRegistry {
   static const char* defaultWriteRoot();
 
   // Scan SD card, populate families_. Returns true if any families found.
+  // Invalidates pointers and references obtained from getFamilies()/findFamily().
   bool discover();
 
   const std::vector<SdCardFontFamilyInfo>& getFamilies() const { return families_; }
