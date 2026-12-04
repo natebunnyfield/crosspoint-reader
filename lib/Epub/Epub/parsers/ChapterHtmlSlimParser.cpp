@@ -3423,13 +3423,20 @@ int ChapterHtmlSlimParser::lineFitExtentOf(const TextBlock& line) const {
 // ink reaches below the leading, so a rule, image or table rule placed after
 // text starts at or below this instead of at currentPageNextY, or it would cut
 // through the descenders.
+//
+// The full ink, NOT lineFitExtentOf: that one subtracts the cap-ink trim,
+// which is room only at the page's bottom edge (the painted page moves up by
+// the trim, the edge does not). A rule or image after the line moves up by the
+// same trim as the line, so here the trim is no room at all, and subtracting
+// it put the guard 7 px above Libre Franklin 14's descenders (batch 12 review).
 int ChapterHtmlSlimParser::lastLineGlyphBottom() const {
   if (!currentPage || currentPage->elements.empty()) return 0;
   const PageElement& last = *currentPage->elements.back();
   if (last.getTag() != TAG_PageLine) return 0;
   const TextBlock* block = static_cast<const PageLine&>(last).getBlock();
   if (!block) return 0;
-  return last.yPos + lineFitExtentOf(*block);
+  const int ascender = renderer.getFontAscenderSize(fontId);
+  return last.yPos + ascender + renderer.getFontDescenderSize(fontId) + block->getRubyShift(ascender);
 }
 
 void ChapterHtmlSlimParser::snapToLineGrid() {

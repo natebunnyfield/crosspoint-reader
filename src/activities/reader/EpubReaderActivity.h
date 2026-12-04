@@ -239,7 +239,7 @@ class EpubReaderActivity final : public ReaderActivity {
   void cycleReaderFontFamily(int delta);
   // Step SETTINGS.lineSpacing one slot (delta -1 tighter / +1 wider) from the Confirm-held +
   // side-button-tap chord, preserving the reading position across the re-pagination exactly as
-  // stepReaderFontSize does. Clamps at TIGHT / WIDE; a step that would leave the three-slot
+  // stepReaderFontSize does. Clamps at the ramp's ends (0% / +75%); a step that would leave the
   // ramp does nothing at all (no settings write, no refresh).
   void stepReaderLineSpacing(int delta);
   void openChapterSelection();

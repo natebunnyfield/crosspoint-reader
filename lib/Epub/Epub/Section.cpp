@@ -366,7 +366,9 @@ namespace {
 // v91: upstream 072b6fc74 (#4174). Line spacing multiplies the reading face's point size instead of
 //      its advanceY, over a new 0%..+75% ramp; the last line of a page fits by its full ink, and rules,
 //      images and table rules start below the previous line's ink. Binary layout unchanged.
-constexpr uint8_t SECTION_FILE_VERSION = 91;
+// v92: batch 12 review. The rule/image guard after text measured the previous line's ink without
+// the cap-ink trim, so a rule or image after a tight line now starts below the descenders.
+constexpr uint8_t SECTION_FILE_VERSION = 92;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

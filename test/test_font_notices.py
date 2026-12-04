@@ -4,7 +4,7 @@ The public font workflow (release-fonts.yml) builds every family in sd-fonts.yam
 whose sources it can reach -- a download URL or a file committed under
 lib/EpdFont/builtinFonts/source -- and copies licenses/fonts.txt beside the
 output as LICENSE. A family added to the catalog without a notice would ship
-without one; a family built only from licensed outlines in local_fonts/ (which
+without one; a family needing licensed outlines from local_fonts/ (which
 never leave this machine) must not be named, since the repository does not
 distribute it.
 
@@ -29,15 +29,23 @@ LOCAL_BUT_FREE = {"HerosTextCut"}
 
 
 def sources(family):
-    return [spec.get("url") or spec.get("path") or "" for spec in family["styles"].values()]
+    # A `from:` style is synthesized from another style of the same family, so it
+    # adds no source of its own; counting it as "" used to make a family with one
+    # neither public nor local-only, and the family escaped every check.
+    return [
+        spec.get("url") or spec.get("zip") or spec.get("path") or ""
+        for spec in family["styles"].values()
+        if "from" not in spec
+    ]
 
 
 def is_public(family):
     return all(s.startswith("http") or s.startswith("builtinFonts/") for s in sources(family))
 
 
-def is_local_only(family):
-    return all(s.startswith("local_fonts/") for s in sources(family))
+def needs_local_outlines(family):
+    # One local style is enough: the public workflow cannot build the family.
+    return any(s.startswith("local_fonts/") for s in sources(family))
 
 
 def named(name):
@@ -57,10 +65,10 @@ class FontNoticesTest(unittest.TestCase):
         ]
         self.assertEqual(missing, [])
 
-    def test_no_family_built_only_from_local_outlines_is_named(self):
+    def test_no_family_needing_local_outlines_is_named(self):
         named_local = [
             f["name"] for f in CATALOG["families"]
-            if is_local_only(f) and f["name"] not in LOCAL_BUT_FREE
+            if needs_local_outlines(f) and f["name"] not in LOCAL_BUT_FREE
             and re.search(rf"\b{re.escape(f['name'])}\b", NOTICES)
         ]
         self.assertEqual(named_local, [])
