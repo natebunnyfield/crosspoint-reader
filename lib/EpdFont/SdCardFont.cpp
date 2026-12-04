@@ -21,10 +21,16 @@
 // declaring 255x255 with a 1-byte bitmap read ~16 KB past its allocation
 // (ASan, crafted-input hunt 2026-09-04). The build-time check in
 // scripts/verify_compression.py never sees a file that arrived on the card.
+//
+// EXACTLY that many, not at least (upstream c1d99e569): the converter writes
+// each bitmap packed with no padding (fontconvert_sdcard.py, data_length =
+// len(packed)), so any other length is a corrupt entry, e.g. from an
+// interrupted copy. A too-LARGE length used to pass here and then ask for a
+// huge bitmap buffer or read the neighbors' bytes as pixels.
 static bool glyphGeometryFitsData(const EpdGlyph& g, const bool is2Bit) {
   const uint32_t pixels = static_cast<uint32_t>(g.width) * g.height;
   const uint32_t needed = is2Bit ? (pixels * 2u + 7u) / 8u : (pixels + 7u) / 8u;
-  return g.dataLength >= needed;
+  return g.dataLength == needed;
 }
 
 static_assert(sizeof(EpdGlyph) == 16, "EpdGlyph must be 16 bytes to match .cpfont file layout");
@@ -1926,7 +1932,8 @@ int SdCardFont::fetchAdvancesForCodepoints(uint32_t* codepoints, uint32_t cpCoun
       }
       lastReadIndex = gIdx;
       staged[fetched].codepoint = mappings[i].codepoint;
-      staged[fetched].advanceX = tempGlyph.advanceX;
+      // A corrupt entry measures as zero width, as it draws as nothing (upstream c1d99e569).
+      staged[fetched].advanceX = glyphGeometryFitsData(tempGlyph, s.header.is2Bit) ? tempGlyph.advanceX : 0;
       fetched++;
     }
     file.close();
