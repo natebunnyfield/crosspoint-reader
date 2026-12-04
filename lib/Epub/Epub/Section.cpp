@@ -1157,6 +1157,12 @@ bool Section::finalizeBuild() {
   partial_ = false;
   partialPageCount_ = 0;
   pageCount = builtPageCount_;
+  // Drop caches grown beside the parser's allocations (advance tables, glyph
+  // caches), so the next page's prewarm reuses the freed space instead of
+  // fragmenting around them (upstream 82e2ab0c1).
+  if (auto* fontCache = renderer.getFontCacheManager()) {
+    fontCache->releaseSdFontCaches();
+  }
   return true;
 }
 
