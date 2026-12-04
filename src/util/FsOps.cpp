@@ -37,9 +37,13 @@ bool removeRecursiveWithCacheClear(const std::string& fullPath, char* nameBuffer
   if (!file.isDirectory()) {
     file.close();
     clearBookCache(fullPath);
-    return Storage.remove(fullPath.c_str());
+    if (!Storage.remove(fullPath.c_str())) return false;
+    sleepImageChanged(fullPath.c_str());
+    return true;
   }
   file.close();
+  // One pass over /.crosspoint for the whole tree, not one per file inside it.
+  sleepImageChanged((fullPath + "/").c_str());
 
   // Stack of (dirPath, postOrder): postOrder=true means rmdir this path after children are processed.
   std::vector<std::pair<std::string, bool>> stack;
@@ -153,6 +157,7 @@ std::string summarizeMarkerFor(const std::string& path) {
 }
 
 void migrateBookRefs(const std::string& oldPath, const std::string& newPath) {
+  sleepImageChanged(newPath.c_str());
   const std::string oldCache = bookCacheDirFor(oldPath);
   if (oldCache.empty()) {
     return;

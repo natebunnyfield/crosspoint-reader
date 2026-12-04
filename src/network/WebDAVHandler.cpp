@@ -550,6 +550,7 @@ void WebDAVHandler::handlePut(WebServer& s) {
   const bool existed = _putExisted;
   resetPut();
   clearBookCache(path.c_str());
+  sleepImageChanged(path.c_str());
   s.send(existed ? 204 : 201);
   LOG_DBG("DAV", "PUT complete: %s", path.c_str());
 
@@ -618,6 +619,7 @@ void WebDAVHandler::handleDelete(WebServer& s) {
     file.close();
     clearBookCache(path.c_str());
     if (Storage.remove(path.c_str())) {
+      sleepImageChanged(path.c_str());
       s.send(204);
     } else {
       s.send(500, "text/plain", "Failed to delete file");
@@ -776,6 +778,7 @@ void WebDAVHandler::handleMove(WebServer& s) {
   }
 
   if (success) {
+    sleepImageChanged(dstPath.c_str());
     s.send(dstExists ? 204 : 201);
   } else {
     s.send(500, "text/plain", "Move failed");
@@ -907,6 +910,7 @@ void WebDAVHandler::handleCopy(WebServer& s) {
   dstFile.close();
 
   if (copyOk) {
+    sleepImageChanged(dstPath.c_str());
     if (dstExists) clearBookCache(dstPath.c_str());  // the old book's cache does not match the new content
     s.send(dstExists ? 204 : 201);
   } else {

@@ -17,6 +17,7 @@
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/BookCacheUtils.h"
 
 namespace {
 // A JPEG is decoded ONCE per view into the converter's streaming 2-bit pixel cache (one band of rows in RAM
@@ -508,6 +509,7 @@ void BmpViewerActivity::doSetSleepCover() {
   }
 
   if (success) {
+    sleepImageChanged(destination);
     if (!transparentMode) SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM;
     SETTINGS.saveToFile();
     GUI.drawPopup(renderer, tr(STR_DONE));
