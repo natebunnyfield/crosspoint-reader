@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <new>
 #include <string>
 
@@ -466,4 +467,31 @@ TEST(SdCardFontTest, ACorruptGlyphEntryDrawsAsMissing) {
       EXPECT_EQ(BITMAP_BYTES, found->dataLength);
     }
   }
+}
+
+// Upstream 4663d1774: a second font with the same coverage (another size of the family) shares the
+// first one's interval table instead of allocating a copy, and the table outlives the font that
+// loaded it while another font still uses it. Fails on the old code (one more allocation).
+TEST(SdCardFontTest, FontsWithTheSameCoverageShareOneIntervalTable) {
+  makeFont();
+  size_t firstLoad = 0;
+  size_t secondLoad = 0;
+  auto first = std::make_unique<SdCardFont>();
+  {
+    const size_t before = nothrowArrayAllocations;
+    ASSERT_TRUE(first->load("fixture"));
+    firstLoad = nothrowArrayAllocations - before;
+  }
+  SdCardFont second;
+  {
+    const size_t before = nothrowArrayAllocations;
+    ASSERT_TRUE(second.load("fixture"));
+    secondLoad = nothrowArrayAllocations - before;
+  }
+  EXPECT_EQ(firstLoad - 1, secondLoad);
+
+  first.reset();
+  EXPECT_TRUE(second.getEpdFont()->hasCodepoint(FIRST));
+  EXPECT_TRUE(second.getEpdFont()->hasCodepoint(0xFFFD));
+  EXPECT_FALSE(second.getEpdFont()->hasCodepoint(FIRST - 1));
 }
