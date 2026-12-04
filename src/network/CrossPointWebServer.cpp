@@ -926,11 +926,22 @@ static bool flushUploadBuffer(CrossPointWebServer::UploadState& state) {
 // same spot. Left under its final name it was a truncated book in the library,
 // and the retry after freeing space was refused as "File already exists"
 // (review 2026-11-27).
-static void discardFailedUpload(CrossPointWebServer::UploadState& state) {
-  state.file.close();  // before the remove
+static String uploadDestPath(const CrossPointWebServer::UploadState& state) {
   String filePath = state.path;
   if (!filePath.endsWith("/")) filePath += "/";
   filePath += state.fileName;
+  return filePath;
+}
+
+// The path being written: the destination itself, or "<dest>.part" while
+// overwriting (upstream daf0c1774), so a failed upload keeps the old file.
+static String uploadWritePath(const CrossPointWebServer::UploadState& state) {
+  return state.staged ? uploadDestPath(state) + ".part" : uploadDestPath(state);
+}
+
+static void discardFailedUpload(CrossPointWebServer::UploadState& state) {
+  state.file.close();  // before the remove
+  const String filePath = uploadWritePath(state);
   resetTaskWatchdogIfSubscribed();
   const bool removed = Storage.remove(filePath.c_str());
   resetTaskWatchdogIfSubscribed();
@@ -1072,10 +1083,23 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
 
     // Check if file already exists - SD operations can be slow
     resetTaskWatchdogIfSubscribed();
+    state.staged = false;
     if (Storage.exists(filePath.c_str())) {
-      state.error = "File already exists: " + state.fileName;
-      LOG_DBG("WEB", "[UPLOAD] Collision: %s", filePath.c_str());
-      return;
+      const String overwrite = server->arg("overwrite");
+      if (overwrite != "1" && overwrite != "true") {
+        state.error = "File already exists: " + state.fileName;
+        LOG_DBG("WEB", "[UPLOAD] Collision: %s", filePath.c_str());
+        return;
+      }
+      HalFile existing = Storage.open(filePath.c_str());
+      if (existing && existing.isDirectory()) {
+        state.error = "A folder with this name already exists: " + state.fileName;
+        LOG_DBG("WEB", "[UPLOAD] Folder collision: %s", filePath.c_str());
+        return;
+      }
+      existing.close();
+      state.staged = true;
+      filePath += ".part";
     }
 
     // Open file for writing - this can be slow due to FAT cluster allocation
@@ -1135,7 +1159,30 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
         discardFailedUpload(state);
         return;
       }
-      state.file.close();
+      // close() writes the final size: a failed close is a failed write, and
+      // must not replace the original (upstream daf0c1774).
+      if (!state.file.close() && state.error.isEmpty()) state.error = "Failed to write final data to SD card";
+      bool keepStaged = false;
+      if (state.error.isEmpty() && state.staged) {
+        resetTaskWatchdogIfSubscribed();  // removing a large original walks its cluster chain
+        const String dest = uploadDestPath(state);
+        const String part = uploadWritePath(state);
+        const bool removed = Storage.remove(dest.c_str());
+        resetTaskWatchdogIfSubscribed();
+        if (!removed || !Storage.rename(part.c_str(), dest.c_str())) {
+          LOG_ERR("WEB", "[UPLOAD] Replace failed: %s", dest.c_str());
+          // If the original is gone, the staged copy is the only one left: keep it.
+          keepStaged = !Storage.exists(dest.c_str());
+          state.error = keepStaged ? "Replace failed; the new file is kept as " + state.fileName + ".part"
+                                   : "Failed to replace the existing file";
+          if (keepStaged) clearBookCache(dest.c_str());  // the original is gone
+          state.errorCode = 500;
+        }
+      }
+      if (!state.error.isEmpty() && !keepStaged) {
+        resetTaskWatchdogIfSubscribed();
+        Storage.remove(uploadWritePath(state).c_str());
+      }
 
       if (state.error.isEmpty()) {
         state.success = true;
@@ -1158,11 +1205,8 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
     state.bufferPos = 0;  // Discard buffered data
     if (state.file) {
       state.file.close();
-      // Try to delete the incomplete file
-      String filePath = state.path;
-      if (!filePath.endsWith("/")) filePath += "/";
-      filePath += state.fileName;
-      Storage.remove(filePath.c_str());
+      // Try to delete the incomplete file (the staged copy when overwriting)
+      Storage.remove(uploadWritePath(state).c_str());
     }
     state.error = "Upload aborted";
     // The parser gives up on the request here and handleUploadPost() never

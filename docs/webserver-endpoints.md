@@ -137,7 +137,9 @@ upload's name, review R-02):
 | `400 Nothing was uploaded: the request had no file in it. ...` | No file part: `-F "file=NAME"` without the `@`, `--data-binary`, the `path` field alone, a bare `POST` |
 | `400 Nothing was uploaded: no file was chosen` | A file part with an empty name (the plain form submitted with no file picked; device only, the simulator answers the line above) |
 | `400 Invalid file name` | The name is `.`, `..` or contains `/` or `\` |
-| `400 File already exists: <name>` | Same-named file on the card. The old file is kept (refused since `35a45f9c1`, 2026-07-15). WebDAV `PUT` replaces; see [upload-from-blink.md](upload-from-blink.md) |
+| `400 File already exists: <name>` | Same-named file on the card. The old file is kept (refused since `35a45f9c1`, 2026-07-15). Add `?overwrite=1` (or `true`) to replace it, or use WebDAV `PUT`; see [upload-from-blink.md](upload-from-blink.md) |
+| `400 A folder with this name already exists: <name>` | `overwrite` was given and the name is a folder |
+| `500 Replace failed; the new file is kept as <name>.part` / `500 Failed to replace the existing file` | With `overwrite`, the upload is written to `<name>.part` and replaces the old file only once complete (the card needs room for both copies meanwhile; a file already named `<name>.part` is replaced). If the swap fails after the old file was removed, the new copy stays as `<name>.part`; otherwise the old file is kept. Upstream `daf0c1774`, ported 2026-12-03 |
 | `423 Locked: the File Transfer page is uploading "<name>" right now (<n> of <m> bytes, last data <s> s ago). ...` | A WebSocket upload from the page holds that name. It lets go when it finishes, its tab closes, or it gets no data for 30 s (see "WebSocket Upload") |
 | `400 Cannot upload into a protected folder` | A dot-folder, `System Volume Information` or `XTCache` in `path` |
 | `400 File name has a character the card cannot store: '<c>' (not allowed: " * : < > ? \ \|)` | The card refused the name and it holds one of FAT's reserved characters. Device only: the simulator and the iOS app store on a host file system that takes them |

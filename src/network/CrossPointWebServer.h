@@ -40,6 +40,10 @@ class CrossPointWebServer {
     String error = "";
     // The status sent with `error`. 400 unless the refusal has a better one.
     int errorCode = 400;
+    // Overwriting an existing file (`?overwrite=1`, upstream daf0c1774): data
+    // goes to "<file>.part", which replaces the file only after the whole
+    // upload is written and closed.
+    bool staged = false;
     // This object outlives each request, and only a file part resets it. True
     // from a file part's start until handleUploadPost() has answered for it:
     // a POST with no file part must not be answered from the last upload's
