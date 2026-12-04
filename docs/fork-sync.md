@@ -189,8 +189,11 @@ recorded here instead.
   - Picco heap check (`a71161f31`): TAKE, with the SDK step.
   - SDK pointer bumps (`6e1b657e3`, `ee5e25ea8`): not taken as bumps; the wanted SDK commits are picked one at a
     time instead.
-  - Custom UI font setting (`5c4e609c0`) and UI font hinting (`0527d0eab`): owner asked to see the hinting
-    rendered first; still open.
+  - Custom UI font setting (`5c4e609c0`): RULED SKIP, owner 2026-12-04 (System font stays the only
+    menu-font choice).
+  - UI font hinting (`0527d0eab`): RULED TAKE, owner 2026-12-04 after renders; ported in the commit
+    `feat: autohint the UI fonts (ported from upstream 0527d0eab)` (`--force-autohint` on all UI cuts, 1x and
+    2x/3x; SemiBold/ExtraBold weights, 1-bit threshold and TAB glyph not ported).
 
 - `b1d53ba81` "add orangutan translation (#2992)" — **N/A, owner ruling
   2026-08-15.** This fork ships two languages deliberately; a novelty third is

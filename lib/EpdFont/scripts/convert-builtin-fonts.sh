@@ -428,6 +428,9 @@ UI_FONT_STYLES=("Regular" "Bold")
 # block, so this does NOT put arrows in the chrome. Arrows exist only in
 # NotoSansMath among the faces here. Adding this for arrows would be adding it
 # for something it cannot do.
+# Since 2026-12-04 every UI cut (1x and hi-res) is built with --force-autohint
+# (ported from upstream 0527d0eab; owner ruled TAKE). Upstream's SemiBold/ExtraBold
+# weights are NOT ported: the fork has no such static sources.
 UI_FAMILIES=(
   "librefranklin:LibreFranklin/LibreFranklin"
   "notosans:NotoSans/NotoSans"
@@ -440,7 +443,7 @@ for entry in ${UI_FAMILIES[@]}; do
     for style in ${UI_FONT_STYLES[@]}; do
       font_name="${prefix}_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
       output_path="../builtinFonts/${font_name}.h"
-      python fontconvert.py $font_name $size "../builtinFonts/source/${stem}-${style}.ttf" --2bit > $output_path
+      python fontconvert.py $font_name $size "../builtinFonts/source/${stem}-${style}.ttf" --2bit --force-autohint > $output_path
       echo "Generated $output_path"
     done
   done
@@ -481,7 +484,7 @@ for entry in ${HIRES_UI_FAMILIES[@]}; do
       for scale in ${HIRES_SCALES[@]}; do
         font_name="${prefix}_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')_${scale}x"
         output_path="../builtinFonts/${font_name}.h"
-        python fontconvert.py $font_name $((size * scale)) "../builtinFonts/source/${stem}-${style}.ttf" --2bit > $output_path
+        python fontconvert.py $font_name $((size * scale)) "../builtinFonts/source/${stem}-${style}.ttf" --2bit --force-autohint > $output_path
         echo "Generated $output_path"
       done
     done
