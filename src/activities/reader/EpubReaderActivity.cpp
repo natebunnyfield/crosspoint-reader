@@ -7,6 +7,7 @@
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
+#include <HalMemory.h>
 #if FREEINK_DEVICE_PICCO
 #include "components/PiccoInput.h"
 #endif
@@ -268,14 +269,23 @@ bool EpubReaderActivity::anyButtonPressed() const {
 }
 
 bool EpubReaderActivity::buildTickHeapGate() {
-  const size_t freeHeap = ESP.getFreeHeap();
-  const size_t maxBlock = ESP.getMaxAllocHeap();
+  // The heap the build's malloc and new draw from (upstream a71161f31). With PSRAM
+  // (Picco), requests fall back to it once internal RAM runs out, so internal RAM
+  // alone could pause builds for good. Without PSRAM both are the same figures.
+  const auto heap = HalMemory::getDefaultHeap();
+  const size_t freeHeap = heap.freeBytes;
+  const size_t maxBlock = heap.largestBlockBytes;
   // Below the floors: just wait. The tick is deferrable — page-turn transients
   // free up between turns and the tick retries every loop pass. Track the
   // paused state so skipLoopDelay() stops pinning the CPU at full speed while
   // no build work is actually happening (the gate can stay closed for a long
   // stretch if the retained build context itself holds the heap down).
-  buildHeapPaused = freeHeap < BACKGROUND_BUILD_MIN_FREE_HEAP || maxBlock < BACKGROUND_BUILD_MIN_MAX_ALLOC;
+  const bool paused = freeHeap < BACKGROUND_BUILD_MIN_FREE_HEAP || maxBlock < BACKGROUND_BUILD_MIN_MAX_ALLOC;
+  if (paused && !buildHeapPaused) {
+    LOG_DBG("ERS", "Background build paused: heap free=%u largest=%u", static_cast<unsigned>(freeHeap),
+            static_cast<unsigned>(maxBlock));
+  }
+  buildHeapPaused = paused;
   return !buildHeapPaused;
 }
 
