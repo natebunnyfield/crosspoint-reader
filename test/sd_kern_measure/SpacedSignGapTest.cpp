@@ -84,10 +84,12 @@ class SpacedSignGap : public ::testing::Test {
     sdFont_->prewarm(text.c_str(), static_cast<uint8_t>(1u << idx), /*metadataOnly=*/false);
     EpdFont* font = sdFont_->getEpdFont(idx);
     EXPECT_NE(font, nullptr);
-    const EpdGlyph* g = font ? font->getGlyph(cp) : nullptr;
+    EpdGlyph scratch;
+    uint32_t index = 0;
+    const EpdGlyph* g = font ? font->getGlyph(cp, scratch, nullptr, &index) : nullptr;
     EXPECT_NE(g, nullptr) << "U+" << std::hex << cp;
     if (!g) return {};
-    const uint8_t* bm = renderer_->getGlyphBitmap(font->data, g);
+    const uint8_t* bm = renderer_->getGlyphBitmap(font->data, g, index);
     EXPECT_NE(bm, nullptr);
     int first = g->width, last = -1, pos = 0;
     for (int y = 0; y < g->height; y++) {

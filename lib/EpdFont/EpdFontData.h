@@ -143,6 +143,20 @@ typedef struct {
   uint32_t dataOffset;  ///< Pointer into EpdFont->bitmap (or within-group offset for compressed fonts)
 } EpdGlyph;
 
+/// Compact glyph record for the firmware's built-in faces only (upstream 7e1476442): half of an
+/// EpdGlyph's 16 bytes. lib/EpdFont/scripts/share_builtin_tables.py rewrites a built-in face to this
+/// form at build time, and only when EVERY glyph of the face fits it and its dataLength equals the
+/// packed size computed in EpdFontData::glyphAt() -- so the decoded record is the original record,
+/// field for field. A face that does not fit keeps its EpdGlyph table. SD-card fonts never use it:
+/// the .cpfont format stores EpdGlyph verbatim.
+struct EpdBuiltinGlyph {
+  uint8_t width, height;
+  uint16_t advanceX;
+  int8_t left, top;
+  uint16_t dataOffset;
+};
+static_assert(sizeof(EpdBuiltinGlyph) == 8, "EpdBuiltinGlyph is the 8-byte compact record");
+
 /// Compressed font group: a DEFLATE-compressed block of glyph bitmaps
 typedef struct {
   uint32_t compressedOffset;  ///< Byte offset into compressed data array
@@ -178,7 +192,7 @@ typedef struct {
 EPD_PACKED_END
 
 /// Data stored for FONT AS A WHOLE
-typedef struct {
+struct EpdFontData {
   const uint8_t* bitmap;                ///< Glyph bitmaps, concatenated
   const EpdGlyph* glyph;                ///< Glyph array
   const EpdUnicodeInterval* intervals;  ///< Valid unicode intervals for this font
@@ -245,7 +259,35 @@ typedef struct {
   /// answer from RAM-resident data without storage I/O.  Shares glyphMissCtx.
   /// nullptr for fonts whose interval table is already complete (built-ins).
   bool (*coverageHandler)(void* ctx, uint32_t codepoint);
-} EpdFontData;
+
+  /// Compact glyph records (upstream 7e1476442). Non-null only for a built-in face that
+  /// share_builtin_tables.py packed, and then `glyph` is null. Last member, defaulted, so every
+  /// positional initializer in the generated headers and every designated one in the tests keeps
+  /// meaning what it did.
+  const EpdBuiltinGlyph* builtinGlyphs = nullptr;
+
+  /// Glyph `index` of this face. A packed built-in face decodes into `decoded` and returns it; any
+  /// other face returns its own table entry, so SD-card fonts keep the pointer identity their
+  /// overflow ring relies on (SdCardFont::isOverflowGlyph).
+  const EpdGlyph& glyphAt(const uint32_t index, EpdGlyph& decoded) const {
+    if (!builtinGlyphs) return glyph[index];
+    const EpdBuiltinGlyph& g = builtinGlyphs[index];
+    const unsigned pixels = unsigned(g.width) * g.height;
+    const auto length = static_cast<uint16_t>(is2Bit ? (pixels + 3) / 4 : (pixels + 7) / 8);
+    decoded = {g.width, g.height, g.advanceX, g.left, g.top, length, g.dataOffset};
+    return decoded;
+  }
+};
+
+/// Used by the generated headers to attach a compact table to a positional initializer.
+constexpr EpdFontData withBuiltinGlyphs(EpdFontData font, const EpdBuiltinGlyph* glyphs) {
+  font.builtinGlyphs = glyphs;
+  return font;
+}
+
+/// Returned through getGlyphMetrics()'s `index` for a missing solid block symbol: metrics only,
+/// no table entry and no bitmap. Fill a rectangle instead of drawing.
+constexpr uint32_t GLYPH_INDEX_SOLID = UINT32_MAX;
 
 // Solid Unicode symbols can be drawn as rectangles when the font lacks them (upstream 7394e40fa).
 namespace syntheticGlyph {

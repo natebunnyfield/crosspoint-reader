@@ -770,7 +770,10 @@ class GfxRenderer {
   void cleanupGrayscaleWithFrameBuffer() const;
 
   // Font helpers
-  const uint8_t* getGlyphBitmap(const EpdFontData* fontData, const EpdGlyph* glyph) const;
+  // `glyphIndex` is the glyph's position in fontData's table, as getGlyph()'s `index` reports it. A
+  // compressed built-in face needs it: its glyph may have been decoded into a caller's scratch, so
+  // the pointer no longer says where in the table it came from (upstream 7e1476442).
+  const uint8_t* getGlyphBitmap(const EpdFontData* fontData, const EpdGlyph* glyph, uint32_t glyphIndex) const;
 
   // Lend the 48 KB framebuffer's bytes to a memory-hungry phase (chapter
   // builds) WITHOUT freeing the allocation, so it never moves and repeated

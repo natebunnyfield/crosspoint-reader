@@ -187,7 +187,7 @@ InkBox inkBox(const GfxRenderer& renderer, int fontId, const char* text, EpdFont
     // ASCII scan is enough: the strings measured here are digits and unaccented
     // month abbreviations. Accented bytes are skipped, not mismeasured.
     if (static_cast<unsigned char>(*p) >= 0x80) continue;
-    if (const EpdGlyph* g = it->second.getGlyph(static_cast<uint32_t>(*p), style)) {
+    if (const auto g = it->second.getGlyph(static_cast<uint32_t>(*p), style)) {
       if (g->height == 0) continue;  // spaces carry no ink
       maxTop = std::max(maxTop, static_cast<int>(g->top));
       maxBelow = std::max(maxBelow, static_cast<int>(g->height) - static_cast<int>(g->top));

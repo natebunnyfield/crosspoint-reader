@@ -189,6 +189,12 @@ recorded here instead.
   - TLS and download-range fix (`a6be7fd06`): TAKE, with SDK `e49d6b8` in the SDK step. **HELD 2026-12-04**
     (needs two unruled SDK prerequisites and a fork caller; options under "SDK step").
   - Smaller built-in font tables (`7e1476442`): TAKE as its own task, gated on pixel-identical renders.
+    Ported 2026-12-04 on branch `font-tables` in the commit `perf: shrink built-in font tables (ported from
+    upstream 7e1476442)`: every render identical (all 120 faces glyph by glyph at scales 1-3; Home, Settings
+    and a reader page in the simulator, 0 differing pixels), `default` flash -404,888 B and `picco` -404,728 B,
+    RAM unchanged. Fork adaptation: the lookup API (index sentinel for solid blocks, no `GlyphBitmapSource`),
+    a device-build `#error` instead of upstream's `#warning`, output in `.pio/builtin_fonts/<env>`.
+    `docs/font-tables-2026-12-04.md`, review `docs/adversarial-review-2026-12-04-font-tables.md`.
   - PSRAM page rendering on the Picco (`d22703897`): TAKE as its own task, with before/after timing on the Picco.
   - Serial tap/key hooks (`1fc308cb6`, `3393b179f`): SKIP.
   - Picco SDK touchscreen wake (`8bff3d2`) and AW32001 charger (`74a36ef`): TAKE, one at a time in the SDK step.

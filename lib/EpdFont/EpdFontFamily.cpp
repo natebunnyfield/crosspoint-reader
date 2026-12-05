@@ -24,8 +24,10 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
 
 const EpdFontData* EpdFontFamily::getData(const Style style) const { return getFont(style)->data; }
 
-const EpdGlyph* EpdFontFamily::getGlyph(const uint32_t cp, const Style style, GlyphSource* source) const {
-  return getFont(style)->getGlyph(cp, source);
+std::optional<EpdGlyph> EpdFontFamily::getGlyph(const uint32_t cp, const Style style) const {
+  EpdGlyph scratch;
+  const EpdGlyph* glyph = getFont(style)->getGlyph(cp, scratch);
+  return glyph ? std::optional<EpdGlyph>(*glyph) : std::nullopt;
 }
 
 bool EpdFontFamily::hasCodepoint(const uint32_t cp, const Style style) const {

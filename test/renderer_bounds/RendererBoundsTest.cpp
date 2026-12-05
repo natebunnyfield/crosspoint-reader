@@ -392,9 +392,15 @@ TEST(MissingGlyph, ResolvesToAVisibleFallbackRatherThanNothing) {
       << "this face is supposed to lack U+FFFD; if it gained one, this test no longer exercises the fallback";
   ASSERT_FALSE(mono.hasCodepoint(0x1F60A));
 
-  const EpdGlyph* emoji = mono.getGlyph(0x1F60A);  // the smiley the API sent
+  EpdGlyph emojiScratch, questionScratch;
+  const EpdGlyph* emoji = mono.getGlyph(0x1F60A, emojiScratch);  // the smiley the API sent
   ASSERT_NE(emoji, nullptr) << "a codepoint with neither a glyph nor U+FFFD must still resolve to something";
-  EXPECT_EQ(emoji, mono.getGlyph('?')) << "the documented last resort is '?'";
+  // Fields, not pointers: a packed face decodes each lookup into its own scratch.
+  const EpdGlyph* question = mono.getGlyph('?', questionScratch);
+  ASSERT_NE(question, nullptr);
+  EXPECT_TRUE(emoji->advanceX == question->advanceX && emoji->width == question->width &&
+              emoji->height == question->height && emoji->dataOffset == question->dataOffset)
+      << "the documented last resort is '?'";
   EXPECT_GT(emoji->advanceX, 0) << "a fallback with no advance is the metrics half of the bug";
 }
 

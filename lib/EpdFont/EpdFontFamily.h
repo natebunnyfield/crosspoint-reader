@@ -1,4 +1,6 @@
 #pragma once
+#include <optional>
+
 #include "EpdFont.h"
 
 class EpdFontFamily {
@@ -32,13 +34,20 @@ class EpdFontFamily {
   void getTextDimensions(const char* string, int* w, int* h, Style style = REGULAR) const;
   const EpdFontData* getData(Style style = REGULAR) const;
   using GlyphSource = EpdFont::GlyphSource;
+  /// The glyph's metrics by value, for callers that never read its bitmap (upstream 7e1476442).
+  std::optional<EpdGlyph> getGlyph(uint32_t cp, Style style = REGULAR) const;
   /// See EpdFont::getGlyph -- `source` reports whether this is the codepoint's
-  /// own glyph or a substitute for one the face has no shape for.
-  const EpdGlyph* getGlyph(uint32_t cp, Style style = REGULAR, GlyphSource* source = nullptr) const;
-  /// See EpdFont::getGlyphMetrics -- a missing solid block symbol comes back as `solidFallback`.
-  const EpdGlyph* getGlyphMetrics(uint32_t cp, EpdGlyph& solidFallback, Style style = REGULAR,
-                                  GlyphSource* source = nullptr) const {
-    return getFont(style)->getGlyphMetrics(cp, solidFallback, source);
+  /// own glyph or a substitute for one the face has no shape for; `scratch`
+  /// may hold the result and `index` is what getGlyphBitmap() needs.
+  const EpdGlyph* getGlyph(uint32_t cp, EpdGlyph& scratch, Style style, GlyphSource* source = nullptr,
+                           uint32_t* index = nullptr) const {
+    return getFont(style)->getGlyph(cp, scratch, source, index);
+  }
+  /// See EpdFont::getGlyphMetrics -- a missing solid block symbol comes back in `scratch` with
+  /// `index` == GLYPH_INDEX_SOLID.
+  const EpdGlyph* getGlyphMetrics(uint32_t cp, EpdGlyph& scratch, Style style = REGULAR, GlyphSource* source = nullptr,
+                                  uint32_t* index = nullptr) const {
+    return getFont(style)->getGlyphMetrics(cp, scratch, source, index);
   }
   /// Returns true if the resolved style's font can render `cp` directly
   /// (interval coverage only — see EpdFont::hasCodepoint).

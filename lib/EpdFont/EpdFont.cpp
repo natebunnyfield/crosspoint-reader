@@ -32,8 +32,8 @@ void EpdFont::getTextBounds(const char* string, const int startX, const int star
       cp = applyLigatures(cp, string);
     }
 
-    EpdGlyph solidFallback;
-    const EpdGlyph* glyph = getGlyphMetrics(cp, solidFallback);
+    EpdGlyph scratch;
+    const EpdGlyph* glyph = getGlyphMetrics(cp, scratch);
     if (!glyph) {
       // Keep cursor movement stable when a base glyph is missing, but don't attach subsequent
       // combining marks to stale base metrics.
@@ -225,7 +225,7 @@ uint32_t EpdFont::applyLigatures(uint32_t cp, const char*& text) const {
   return cp;
 }
 
-const EpdGlyph* EpdFont::getGlyph(const uint32_t cp, GlyphSource* source) const {
+const EpdGlyph* EpdFont::getGlyph(const uint32_t cp, EpdGlyph& scratch, GlyphSource* source, uint32_t* index) const {
   if (source) *source = GlyphSource::Direct;
   const int count = data->intervalCount;
   if (count == 0 && !data->glyphMissHandler) return nullptr;
@@ -243,7 +243,9 @@ const EpdGlyph* EpdFont::getGlyph(const uint32_t cp, GlyphSource* source) const 
     if (it != intervals) {
       const auto& interval = *(it - 1);
       if (cp <= interval.last) {
-        return &data->glyph[interval.offset + (cp - interval.first)];
+        const uint32_t i = interval.offset + (cp - interval.first);
+        if (index) *index = i;
+        return &data->glyphAt(i, scratch);
       }
     }
   }
@@ -251,7 +253,12 @@ const EpdGlyph* EpdFont::getGlyph(const uint32_t cp, GlyphSource* source) const 
   // Codepoint not in interval table — try on-demand loading (SD card fonts).
   if (data->glyphMissHandler) {
     const EpdGlyph* loaded = data->glyphMissHandler(data->glyphMissCtx, cp);
-    if (loaded) return loaded;
+    if (loaded) {
+      // SD fonts: the miss handler's cache pointer is the identity. Never a compressed built-in,
+      // so no bitmap lookup reads this index.
+      if (index) *index = 0;
+      return loaded;
+    }
   }
 
   // Last resorts, in order: U+FFFD, then '?'. B-009.
@@ -275,11 +282,11 @@ const EpdGlyph* EpdFont::getGlyph(const uint32_t cp, GlyphSource* source) const 
     // every draw walk reaches the glyph through here, so counting it here is
     // the one place that cannot disagree with what lands on the page.
     missingglyphs::current().note(cp);
-    if (const EpdGlyph* replacement = getGlyph(REPLACEMENT_GLYPH)) {
+    if (const EpdGlyph* replacement = getGlyph(REPLACEMENT_GLYPH, scratch, nullptr, index)) {
       if (source) *source = GlyphSource::Replacement;
       return replacement;
     }
-    if (const EpdGlyph* fallback = getGlyph(FALLBACK_GLYPH)) {
+    if (const EpdGlyph* fallback = getGlyph(FALLBACK_GLYPH, scratch, nullptr, index)) {
       if (source) *source = GlyphSource::Fallback;
       return fallback;
     }
@@ -306,12 +313,14 @@ bool EpdFont::hasCodepoint(const uint32_t cp) const {
   return false;
 }
 
-const EpdGlyph* EpdFont::getGlyphMetrics(const uint32_t cp, EpdGlyph& solidFallback, GlyphSource* source) const {
-  if (!syntheticGlyph::isSolid(cp) || hasCodepoint(cp)) return getGlyph(cp, source);
+const EpdGlyph* EpdFont::getGlyphMetrics(const uint32_t cp, EpdGlyph& scratch, GlyphSource* source,
+                                         uint32_t* index) const {
+  if (!syntheticGlyph::isSolid(cp) || hasCodepoint(cp)) return getGlyph(cp, scratch, source, index);
 
   if (source) *source = GlyphSource::Direct;
   // Match the current font's em width and ascender without allocating a bitmap.
-  const EpdGlyph* emGlyph = hasCodepoint('M') ? getGlyph('M') : nullptr;
+  // 'M' may decode into `scratch`; only its advance is read, before scratch is overwritten below.
+  const EpdGlyph* emGlyph = hasCodepoint('M') ? getGlyph('M', scratch) : nullptr;
   const int ascender = data->ascender > 0 ? data->ascender : 8;
   const uint16_t advance = emGlyph && emGlyph->advanceX > 0
                                ? emGlyph->advanceX
@@ -322,12 +331,13 @@ const EpdGlyph* EpdFont::getGlyphMetrics(const uint32_t cp, EpdGlyph& solidFallb
   const int width = std::min(255, square ? std::min(height, advancePx) : advancePx);
   const int left = square ? std::max(0, (advancePx - width) / 2) : 0;
   const int top = square ? height + std::max(0, (ascender - height) / 2) : height;
-  solidFallback = {static_cast<uint8_t>(width),
-                   static_cast<uint8_t>(height),
-                   advance,
-                   static_cast<int16_t>(left),
-                   static_cast<int16_t>(top),
-                   0,
-                   0};
-  return &solidFallback;
+  if (index) *index = GLYPH_INDEX_SOLID;
+  scratch = {static_cast<uint8_t>(width),
+             static_cast<uint8_t>(height),
+             advance,
+             static_cast<int16_t>(left),
+             static_cast<int16_t>(top),
+             0,
+             0};
+  return &scratch;
 }

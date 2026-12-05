@@ -122,7 +122,8 @@ TEST(MalformedFont, AGlyphDeclaringMoreThanItsBitmapHoldsIsRefused) {
   ASSERT_NE(ef, nullptr);
   // Pre-fix this returned a non-null glyph carrying 255x255/1, and the next
   // decode read ~16 KB past a 1-byte buffer.
-  EXPECT_EQ(ef->getGlyph(0x41), nullptr)
+  EpdGlyph scratch;
+  EXPECT_EQ(ef->getGlyph(0x41, scratch), nullptr)
       << "a glyph whose bitmap is too small for its geometry must be refused, not decoded";
 }
 
@@ -134,7 +135,8 @@ TEST(MalformedFont, AWellProportionedGlyphStillLoads) {
   ASSERT_TRUE(font.load(name.c_str()));
   EpdFont* ef = font.getEpdFont(0);
   ASSERT_NE(ef, nullptr);
-  EXPECT_NE(ef->getGlyph(0x41), nullptr) << "a glyph that fits its bitmap must still load";
+  EpdGlyph scratch;
+  EXPECT_NE(ef->getGlyph(0x41, scratch), nullptr) << "a glyph that fits its bitmap must still load";
 }
 
 }  // namespace

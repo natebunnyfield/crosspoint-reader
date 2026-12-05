@@ -291,18 +291,19 @@ TEST(EpdFont, KernLookupEmptyRowIsZero) {
 }
 
 TEST(EpdFont, GlyphLookup) {
-  ASSERT_NE(testFont().getGlyph('T'), nullptr);
-  ASSERT_NE(testFont().getGlyph('a'), nullptr);
-  ASSERT_NE(testFont().getGlyph('o'), nullptr);
-  ASSERT_NE(testFont().getGlyph('x'), nullptr);
-  EXPECT_EQ(testFont().getGlyph('T')->advanceX, 137);
-  EXPECT_EQ(testFont().getGlyph('a')->advanceX, 130);
-  EXPECT_EQ(testFont().getGlyph('o')->advanceX, 145);
-  EXPECT_EQ(testFont().getGlyph('x')->advanceX, 136);
+  EpdGlyph s;  // caller-owned lookup storage (upstream 7e1476442)
+  ASSERT_NE(testFont().getGlyph('T', s), nullptr);
+  ASSERT_NE(testFont().getGlyph('a', s), nullptr);
+  ASSERT_NE(testFont().getGlyph('o', s), nullptr);
+  ASSERT_NE(testFont().getGlyph('x', s), nullptr);
+  EXPECT_EQ(testFont().getGlyph('T', s)->advanceX, 137);
+  EXPECT_EQ(testFont().getGlyph('a', s)->advanceX, 130);
+  EXPECT_EQ(testFont().getGlyph('o', s)->advanceX, 145);
+  EXPECT_EQ(testFont().getGlyph('x', s)->advanceX, 136);
 
   // No U+FFFD in font, so unknown codepoints return nullptr
-  EXPECT_EQ(testFont().getGlyph('Z'), nullptr);
-  EXPECT_EQ(testFont().getGlyph('b'), nullptr);
+  EXPECT_EQ(testFont().getGlyph('Z', s), nullptr);
+  EXPECT_EQ(testFont().getGlyph('b', s), nullptr);
 }
 
 // Known-value regression tests.  Expected widths are computed by hand using
@@ -406,8 +407,10 @@ TEST(EpdFont, SolidSymbolsUseEmAdvanceAndKeepRealGlyphs) {
   data.ascender = 12;
   const EpdFont font(&data);
   EpdGlyph fallback;
-  const auto* block = font.getGlyphMetrics(0x2588, fallback);
+  uint32_t index = 0;
+  const auto* block = font.getGlyphMetrics(0x2588, fallback, nullptr, &index);
   ASSERT_EQ(block, &fallback);
+  EXPECT_EQ(index, GLYPH_INDEX_SOLID) << "a synthesized block is flagged by its index";
   EXPECT_EQ(block->advanceX, 168);
   EXPECT_EQ(block->width, 11);
   EXPECT_EQ(block->height, 12);

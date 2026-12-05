@@ -15,7 +15,19 @@
 #include <Logging.h>
 #include <SPI.h>
 #include <WiFi.h>
+// Upstream 7e1476442: lib/EpdFont/scripts/share_builtin_tables.py (a pre-script) writes a packed
+// copy of every face in builtinFonts/all.h into the build directory and defines the macro. A device
+// image without it would still run, on ~405 KB more flash, so a device build refuses instead of
+// warning. The iOS build (simulator repo CMake) does not run the script and takes the unpacked
+// headers, which is the same code path with EpdFontData::builtinGlyphs == nullptr.
+#ifdef CROSSPOINT_PACKED_BUILTIN_FONTS
+#include <BuiltinFontsShared.generated.h>
+#else
+#ifndef SIMULATOR
+#error "share_builtin_tables.py did not run: built-in fonts would ship unpacked (platformio.ini extra_scripts)"
+#endif
 #include <builtinFonts/all.h>
+#endif
 
 #include <cstring>
 
