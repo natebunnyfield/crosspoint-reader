@@ -52,3 +52,29 @@ no builds, nothing on a device.
 
 Not checked by the reviewer: the block A/B option wording beyond those facts, and the upstream
 commit table's row contents.
+
+## Second pass: block B and the block A/B record (same evening)
+
+One more read-only agent (Sonnet, refute-first) over SDK `3c87fbc` (`f84a123`), firmware `e4804b699`
+and `383f351ca` (docs), with the instruction to look hard at X4/X3 regressions and at "Stay powered".
+Block A's groundwork was not shipped (stopped after one pick, branch `sdk-display-blockA`), so there
+was no groundwork to review.
+
+Findings:
+1. **Latent:** the Sticky also gets the PSRAM framebuffer (its board JSON adds `-DBOARD_HAS_PSRAM`),
+   against the `[env:sticky]` comment "PSRAM is intentionally left off". Safe (falls back to
+   `malloc`; `free()` is right for either), recorded in the series doc, not changed.
+2. **Cosmetic, fixed:** the docs called `sdk-display-blockA` unpushed; it was pushed as a branch
+   (not to `main`) right after. Reworded.
+
+Checked and clean: no C3 env (default, gh_release, gh_release_rc, slim) defines `BOARD_HAS_PSRAM`, so
+the X4/X3 keep `FREEINK_FB_PSRAM 0` (default flash unchanged); the simulator uses its own
+`BoardConfig.h`; the macro is read only at `FreeInkDisplay.cpp:10` and `:395`; `_asyncShadow` and
+`frameBuffer0` are freed with `free()`, right for either allocator; the display bus sends with
+`SPI.writeBytes` (CPU FIFO, no DMA) and the only display ISR, `epdBusyIsr`, never touches the
+framebuffer; `Ssd2677Driver`'s framebuffer copy runs in task context; the heap gate counts
+`MALLOC_CAP_DEFAULT` (already PSRAM-inclusive) and `allocatePsram` never reads the framebuffer's
+address; the `MALLOC_CAP_INTERNAL` reads (`BleHidHost`, `main.cpp:1458`) can only see more internal
+RAM; "Stay powered" holds: `git diff 119f3ed 3c87fbc -- libs/display` leaves `Ssd2677Driver.cpp`
+unchanged and `HalDisplay::powerOffIdlePanel` still calls `powerOffBetweenFrames`. Doc counts
+103/24/79 reproduce; the ~48 and 18 were only partly recomputed.

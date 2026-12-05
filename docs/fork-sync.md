@@ -1919,7 +1919,7 @@ stall once internal RAM is short). None was run on a device.
 Firmware branch `sdk-display` from `f43e26edb`; SDK branch `sdk-display` from the fork SDK's `main`
 `f4c385a`. Range: upstream SDK `6a208c0..a8acebf` (fw `5058eb436`) and `77ae8c7..634a3f8`
 (fw `6e7caa222`), filtered to the Picco display path: 24 commits. Full table, method and the HELD
-options: `docs/sdk-display-series-2026-12-04.md`. Review: `docs/adversarial-review-2026-12-04-sdk-display.md`.
+options: `docs/sdk-display-series-2026-12-04.md`. Review: `docs/adversarial-review-2026-12-04-sdk-display.md` (two passes: the first three picks, then block B).
 
 | Item | Outcome | SDK | Firmware |
 |------|---------|-----|----------|
@@ -1930,7 +1930,7 @@ options: `docs/sdk-display-series-2026-12-04.md`. Review: `docs/adversarial-revi
 | `bde5bc5` X4 Classic direct AA | SKIP, not the Picco | | |
 | `855d7c9` + 17 more (reader refresh, overlay, SSD2677 redraw/night mode, DEPG custom FAST, Picco gray LUTs, `634a3f8`) | **HELD, block A**: rewrite onto upstream grayscale machinery the fork lacks; upstream's end state powers the SE0400 off on reader pages and redraws, against "Stay powered". Options A1-A4 in the series doc | | |
 | `f84a123` PSRAM framebuffer on the Picco | **TAKEN** (ruled TAKE as block B): clean pick; agrees with the heap gate and the PSRAM render port (both read/allocate by heap caps, neither assumes where the framebuffer lives) | `3c87fbc` | `e4804b699` |
-| block A, run | **STOPPED after `e558af3`** (SDK `3452e24`, unpushed branch `sdk-display-blockA`): measured ~48 groundwork picks plus block A's 18, each hand-resolved against the fork's own facade/bus code; a part-done bus/facade refactor on the X4/X3 display path for no visible gain was the worse choice (CHOICE under "make good choices"); queue in the series doc | | |
+| block A, run | **STOPPED after `e558af3`** (SDK `3452e24`, SDK fork branch `sdk-display-blockA`, not on `main`): measured ~48 groundwork picks plus block A's 18, each hand-resolved against the fork's own facade/bus code; a part-done bus/facade refactor on the X4/X3 display path for no visible gain was the worse choice (CHOICE under "make good choices"); queue in the series doc | | |
 | `ea37de4`'s SE0400 FAST -> mode 3 | **CHOICE, not taken**: keep FAST on mode 2; upstream walked it back the next commit | | |
 
 **Sizes** (main image, base `f43e26edb`): picco RAM 72,112 B throughout; flash 4,690,482 -> 4,690,482

@@ -149,7 +149,7 @@ The first two show what each costs by hand:
 - `e558af3` (display PM locks): 12 conflict hunks in `FreeInkDisplay.cpp`, because the fork's facade
   carries its own async/X3-split refresh code (`_refreshPending`, `displayFinish`). Resolved (fork
   bodies kept, `DisplayPmLock` added; inert here, the firmware never calls `esp_pm_configure`) as
-  SDK `3452e24` on the unpushed branch `sdk-display-blockA`.
+  SDK `3452e24` on the SDK fork branch `sdk-display-blockA` (pushed as a branch, not to `main`).
 - `39c98f4` (APB PM lock in `EpdBus`): conflicts with the fork's ISR-driven BUSY wait (ported from
   the CrossPoint community SDK) at the top of `EpdBus.cpp`. It is the first of six bus-transaction
   refactors (`39c98f4`, `c760dc6`, `d967a5f`, `fb90544`, `a697af0`, `ba897dd`) that every later Picco
@@ -206,7 +206,12 @@ from deep sleep. Nothing here was run on a device.
 
 **Block B as taken.** `FREEINK_FB_PSRAM` is 1 on every `BOARD_HAS_PSRAM` build (picco,
 picco-gh_release, and sticky) and 0 on the C3 X4/X3 build, which defines no `BOARD_HAS_PSRAM`
-(`platformio.ini` sets it only at lines 432 and 445). The facade then allocates its framebuffer with
+(`platformio.ini` sets it at lines 432 and 445 for the Picco envs; the Sticky gets it from its
+board JSON, `esp32-s3-devkitc1-n16r8.json` `extra_flags`, so the Sticky's framebuffer moves to PSRAM
+too, although the `[env:sticky]` comment says "PSRAM is intentionally left off". Left as upstream
+ships it: the Sticky is not one of the owner's devices, and with no PSRAM the allocation falls back to
+`malloc`. The comment is not edited tonight because any `platformio.ini` edit wipes every build dir;
+it is recorded here instead). The facade then allocates its framebuffer with
 `heap_caps_malloc(MALLOC_CAP_SPIRAM)` and falls back to plain `malloc` (`FreeInkDisplay.cpp:395-399`).
 Likely little change on the Picco in practice: the S3 core's sdkconfig has `CONFIG_SPIRAM_USE_MALLOC=y`
 and `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096` (read from the shared
@@ -227,5 +232,5 @@ Block B sizes (base `c4aaf195c` + the three picks above, SDK `39c0d1b`): picco R
 takes the `FREEINK_FB_PSRAM 0` branch). SDK suites at `3c87fbc` match the baseline (same list as
 above). Host tests and the simulator were not rerun for block B: it changes one SDK macro that
 neither compiles (the simulator has its own `BoardConfig.h`; the host suite builds no SDK display code).
-The block A pick `e558af3` (`3452e24`, unpushed) built: picco 4,693,738 (no change, the PM lock is
+The block A pick `e558af3` (`3452e24`, branch `sdk-display-blockA`, not on `main`) built: picco 4,693,738 (no change, the PM lock is
 inert), default 4,884,709.
