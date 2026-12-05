@@ -8,6 +8,9 @@
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
 #include <HalMemory.h>
+#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+#include "util/BuildHeapGate.h"
+#endif
 #if FREEINK_DEVICE_PICCO
 #include "components/PiccoInput.h"
 #endif
@@ -269,12 +272,19 @@ bool EpubReaderActivity::anyButtonPressed() const {
 }
 
 bool EpubReaderActivity::buildTickHeapGate() {
-  // The heap the build's malloc and new draw from (upstream a71161f31). With PSRAM
-  // (Picco), requests fall back to it once internal RAM runs out, so internal RAM
-  // alone could pause builds for good. Without PSRAM both are the same figures.
+#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+  // On-chip (internal) RAM only, not PSRAM (owner ruling 2026-12-04): the build
+  // pauses when internal RAM is low, as it does on the X4. util/BuildHeapGate.h.
+  constexpr uint32_t caps = buildheapgate::capsFor(true);
+  const size_t freeHeap = heap_caps_get_free_size(caps);
+  const size_t maxBlock = heap_caps_get_largest_free_block(caps);
+#else
+  // Boards without PSRAM (upstream a71161f31): the default heap, which there is
+  // internal RAM. The simulator reads its modelled heap.
   const auto heap = HalMemory::getDefaultHeap();
   const size_t freeHeap = heap.freeBytes;
   const size_t maxBlock = heap.largestBlockBytes;
+#endif
   // Below the floors: just wait. The tick is deferrable — page-turn transients
   // free up between turns and the tick retries every loop pass. Track the
   // paused state so skipLoopDelay() stops pinning the CPU at full speed while
