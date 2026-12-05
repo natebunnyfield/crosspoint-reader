@@ -352,3 +352,100 @@ TEST(GlyphFastPath, HostTimingOfAFullPageOfText) {
   SUCCEED();
 }
 #endif
+
+#if GFX_GRAY_PAIR
+// The gray pair (upstream d22703897, Picco only; this binary is built with
+// CROSSPOINT_FORCE_PSRAM_RENDER): ONE render into an LSB and an MSB plane must
+// equal the two separate plane renders it replaces, byte for byte, for every
+// AA strength, polarity, font, rotation and a set of positions that includes
+// glyphs half off the panel (the per-pixel fallback, which splits the pair).
+// Fills and lines are drawn too: they reach the planes through fillRectImpl and
+// drawPixel, which the pair duplicates. The BW framebuffer must stay untouched.
+TEST(GlyphGrayPair, OnePairRenderEqualsTwoPlaneRenders) {
+  GfxRenderer& r = R();
+  const int W = r.getScreenWidth();
+  const int H = r.getScreenHeight();
+  const int rows = r.getDisplayHeight();
+  const size_t planeBytes = static_cast<size_t>(r.getDisplayWidthBytes()) * rows;
+  std::vector<uint8_t> lsbRef(planeBytes), msbRef(planeBytes), lsbPair(planeBytes), msbPair(planeBytes);
+  const auto noise = [&](std::vector<uint8_t>& v, const uint8_t seed) {
+    for (size_t i = 0; i < v.size(); ++i) v[i] = static_cast<uint8_t>(i * 89 + seed);
+  };
+  uint8_t* fb = r.getFrameBuffer();
+  const size_t fbBytes = static_cast<size_t>(r.getDisplayWidthBytes()) * r.getDisplayHeight();
+  for (size_t i = 0; i < fbBytes; ++i) fb[i] = static_cast<uint8_t>(i * 197 + 0x5a);
+  const std::vector<uint8_t> fbBefore(fb, fb + fbBytes);
+
+  const QuietStderr quiet;
+  int cases = 0;
+  for (const bool fast : {true, false}) {
+    GfxRenderer::glyphFastPathEnabled = fast;
+    for (const auto aa : {GfxRenderer::AA_STANDARD, GfxRenderer::AA_CRISP, GfxRenderer::AA_DARK}) {
+      r.setGrayscaleAaStrength(aa);
+      for (const bool darkAa : {false, true}) {
+        r.setDarkModeAntiAliasing(darkAa);
+        for (const int font : {READER_14, CHROME_10, ONE_BIT}) {
+          for (const Draw how : {Draw::Upright, Draw::CW, Draw::CCW}) {
+            for (const bool black : {true, false}) {
+              for (const auto [x, y] : {std::pair{-9, -11}, std::pair{37, 41}, std::pair{W - 60, H / 2},
+                                        std::pair{W - 4, H - 5}}) {
+                const char* text = font == ONE_BIT ? ONE_BIT_TEXT : TEXT;
+                const auto draw = [&] {
+                  switch (how) {
+                    case Draw::Upright:
+                      r.drawText(font, x, y, text, black, EpdFontFamily::REGULAR);
+                      r.drawText(font, x, y + 30, text, black,
+                                 static_cast<EpdFontFamily::Style>(EpdFontFamily::REGULAR | EpdFontFamily::SUP));
+                      break;
+                    case Draw::CW:
+                      r.drawTextRotated90CW(font, x, y, text, black, EpdFontFamily::REGULAR);
+                      break;
+                    case Draw::CCW:
+                      r.drawTextRotated90CCW(font, x, y, text, black, EpdFontFamily::REGULAR);
+                      break;
+                  }
+                  r.fillRect(x, y + 4, 50, 3, black);
+                  r.drawLine(x, y, x + 40, y + 25, black);
+                };
+                noise(lsbRef, 0x11);
+                noise(msbRef, 0x77);
+                lsbPair = lsbRef;
+                msbPair = msbRef;
+                r.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
+                r.beginStripTarget(lsbRef.data(), 0, rows);
+                draw();
+                r.endStripTarget();
+                r.setRenderMode(GfxRenderer::GRAYSCALE_MSB);
+                r.beginStripTarget(msbRef.data(), 0, rows);
+                draw();
+                r.endStripTarget();
+                r.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
+                r.beginGrayPairTarget(lsbPair.data(), msbPair.data(), rows);
+                ASSERT_TRUE(r.grayPairActive());
+                draw();
+                r.endStripTarget();
+                ASSERT_FALSE(r.grayPairActive());
+                SCOPED_TRACE(::testing::Message() << "fast=" << fast << " aa=" << aa << " darkAa=" << darkAa
+                                                  << " font=" << font << " draw=" << static_cast<int>(how)
+                                                  << " black=" << black << " at=" << x << ',' << y);
+                ASSERT_TRUE(lsbRef == lsbPair) << "LSB plane differs";
+                ASSERT_TRUE(msbRef == msbPair) << "MSB plane differs";
+                ASSERT_FALSE(lsbRef == msbRef && aa == GfxRenderer::AA_STANDARD && font == READER_14 && x == 37 &&
+                             !darkAa)
+                    << "planes equal: the case would not tell a pair bug from a correct one";
+                ++cases;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  GfxRenderer::glyphFastPathEnabled = true;
+  r.setRenderMode(GfxRenderer::BW);
+  r.setGrayscaleAaStrength(GfxRenderer::AA_STANDARD);
+  r.setDarkModeAntiAliasing(false);
+  EXPECT_TRUE(std::vector<uint8_t>(fb, fb + fbBytes) == fbBefore) << "a pair render touched the BW framebuffer";
+  std::printf("[gray-pair] %d cases: one pair render == two plane renders\n", cases);
+}
+#endif

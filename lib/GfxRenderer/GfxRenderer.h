@@ -25,6 +25,17 @@ class SdCardFont;
 
 #include "Bitmap.h"
 
+// Gray-pair rendering (upstream d22703897): on a board with PSRAM the reader
+// renders both antialiasing planes in ONE page render into two whole-plane
+// PSRAM buffers. Compiled only where PSRAM exists (the Picco), so the C3 build
+// carries none of it. CROSSPOINT_FORCE_PSRAM_RENDER forces it on for host
+// builds (simulator pixel gate, test/glyph_bitmap's GrayPairTest).
+#if defined(BOARD_HAS_PSRAM) || defined(CROSSPOINT_FORCE_PSRAM_RENDER)
+#define GFX_GRAY_PAIR 1
+#else
+#define GFX_GRAY_PAIR 0
+#endif
+
 namespace glyphBitmap {
 struct Frame;
 }
@@ -136,6 +147,11 @@ class GfxRenderer {
   // the BW framebuffer (no storeBwBuffer). Mutable because the render path is
   // const. See beginStripTarget()/endStripTarget().
   mutable uint8_t* _stripBuf = nullptr;
+#if GFX_GRAY_PAIR
+  // The MSB plane while a gray pair is active (beginGrayPairTarget); _stripBuf
+  // is then the LSB plane. Null otherwise.
+  mutable uint8_t* _grayPairMsb = nullptr;
+#endif
   mutable int _stripY0 = 0;
   mutable int _stripRows = 0;
   mutable bool _stripActive = false;
@@ -498,6 +514,30 @@ class GfxRenderer {
   // grayscale planes band-by-band without a full second buffer.
   void beginStripTarget(uint8_t* scratch, int stripY0, int stripRows) const;
   void endStripTarget() const;
+#if GFX_GRAY_PAIR
+  // Both grayscale planes in one pass (upstream d22703897): `lsb` and `msb` are
+  // caller-owned, equally sized whole-height plane buffers, held until
+  // endStripTarget(). Render mode must be GRAYSCALE_LSB. Glyphs paint each
+  // plane with its own levels in one decode; plane-independent writes
+  // (drawPixel, fills, clearScreen) go to both. Text-only pages: images pick
+  // their pixels by render mode, so an image page renders its planes apart.
+  void beginGrayPairTarget(uint8_t* lsb, uint8_t* msb, int rows) const;
+  bool grayPairActive() const { return _grayPairMsb != nullptr; }
+  // Run `f(msbPlane)` once per plane with the pair split: first the LSB plane,
+  // then the MSB plane, each as a plain strip target. For per-pixel code whose
+  // output depends on the plane (renderCharImpl's fallback loops).
+  template <typename F>
+  void forEachGrayPairPlane(F&& f) const {
+    uint8_t* const lsb = _stripBuf;
+    uint8_t* const msb = _grayPairMsb;
+    _grayPairMsb = nullptr;
+    f(false);
+    _stripBuf = msb;
+    f(true);
+    _stripBuf = lsb;
+    _grayPairMsb = msb;
+  }
+#endif
 
   // Text-only mode, for the grayscale anti-aliasing pass.
   //
@@ -582,8 +622,14 @@ class GfxRenderer {
   // the panel (so drawPixel's out-of-range log and GFX_BOUNDS_COUNTER see every
   // pixel they saw before), and a logical glyph on a supersampled host, where
   // drawPixel paints an S x S block.
+  // `pairLevels` is the MSB plane's mask, used only while a gray pair is active.
   bool drawGlyphBitmap(const uint8_t* bitmap, int width, int height, const glyphBitmap::Frame& frame, bool deviceSpace,
-                       bool twoBit, uint8_t rawLevels, bool clearBits) const;
+                       bool twoBit, uint8_t rawLevels, bool clearBits
+#if GFX_GRAY_PAIR
+                       ,
+                       uint8_t pairLevels
+#endif
+  ) const;
   void drawLine(int x1, int y1, int x2, int y2, bool state = true) const;
   void drawLine(int x1, int y1, int x2, int y2, int lineWidth, bool state) const;
   void drawArc(int maxRadius, int cx, int cy, int xDir, int yDir, int lineWidth, bool state) const;

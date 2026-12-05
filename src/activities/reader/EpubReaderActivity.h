@@ -3,6 +3,8 @@
 #include <Epub.h>
 #include <Epub/FootnoteEntry.h>
 #include <Epub/Section.h>
+#include <GfxRenderer.h>
+#include <HalMemory.h>
 
 #include <atomic>
 #include <optional>
@@ -133,6 +135,15 @@ class EpubReaderActivity final : public ReaderActivity {
   int lastPaintTop = 0;
   bool lastPaintValid = false;
   void maybePrerenderNextPage();
+#if GFX_GRAY_PAIR
+  // Both antialiasing planes, back to back, in PSRAM (upstream d22703897; Picco
+  // only). Allocated on the first gray pass and kept for this reader's
+  // lifetime; never internal RAM. Null when PSRAM could not supply it, and the
+  // gray pass then takes its internal-RAM tiers exactly as before.
+  HalMemory::PsramBuffer grayPlanes;
+  size_t grayPlaneCapacity = 0;  // bytes per plane
+  bool grayPlanesFailLogged = false;
+#endif
   void freePrerender();
   int grayDeferredSpine = -1;
   int grayDeferredPage = -1;

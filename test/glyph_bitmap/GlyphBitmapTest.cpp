@@ -77,6 +77,29 @@ void compare(int orientation, int rotation, bool twoBit, uint8_t levels, bool cl
   glyphBitmap::draw(bitmap.data(), width, height, twoBit, levels, clearBits, target,
                     glyphBitmap::Clip{0, 0, width, height});
   EXPECT_EQ(expected, actual);
+
+  // drawPair (upstream d22703897's gray pair, Picco only): one decode painting
+  // two planes with their own level masks must equal two separate draws.
+  for (const uint8_t secondLevels : {static_cast<uint8_t>(levels ^ 0x05), static_cast<uint8_t>(0x06)}) {
+    auto referenceFirst = expected;
+    auto referenceSecond = expected;
+    auto pairFirst = expected;
+    auto pairSecond = expected;
+    // Both start from the same noise so a stray write to either plane shows.
+    auto refTarget = target;
+    refTarget.buffer = referenceFirst.data() + 16;
+    glyphBitmap::draw(bitmap.data(), width, height, twoBit, levels, clearBits, refTarget,
+                      glyphBitmap::Clip{0, 0, width, height});
+    refTarget.buffer = referenceSecond.data() + 16;
+    glyphBitmap::draw(bitmap.data(), width, height, twoBit, secondLevels, clearBits, refTarget,
+                      glyphBitmap::Clip{0, 0, width, height});
+    auto pairTarget = target;
+    pairTarget.buffer = pairFirst.data() + 16;
+    glyphBitmap::drawPair(bitmap.data(), width, height, twoBit, levels, secondLevels, clearBits, pairTarget,
+                          pairSecond.data() + 16, glyphBitmap::Clip{0, 0, width, height});
+    EXPECT_EQ(referenceFirst, pairFirst) << "second=" << static_cast<int>(secondLevels);
+    EXPECT_EQ(referenceSecond, pairSecond) << "second=" << static_cast<int>(secondLevels);
+  }
 }
 }  // namespace
 

@@ -99,9 +99,19 @@ __attribute__((always_inline)) inline void paint(uint8_t* buffer, int destinatio
 // clearBits: true clears the framebuffer bit (black ink), false sets it --
 //   exactly drawPixel()'s `state`.
 // Clipping happens before pixel decoding, so fully hidden glyphs cost nothing.
-inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, uint8_t levels, bool clearBits,
-                 const Target& target, Clip clip) {
-  if (!twoBit) levels = 0x02;
+template <bool paired>
+inline void drawImpl(const uint8_t* bitmap, int width, int height, bool twoBit, uint8_t levels, uint8_t secondLevels,
+                     bool clearBits, const Target& target, uint8_t* secondBuffer, Clip clip) {
+  if (!twoBit) {
+    levels = 0x02;
+    secondLevels = 0x02;
+  }
+  // One decoded pixel, painted into the target and, for a gray pair, into the
+  // second plane with that plane's own levels (same address: equal geometry).
+  const auto paintPixel = [&](const int destination, const uint8_t value) __attribute__((always_inline)) {
+    paint(target.buffer, destination, value, levels, clearBits);
+    if constexpr (paired) paint(secondBuffer, destination, value, secondLevels, clearBits);
+  };
 
   // Intersect with the glyph bounds, then with the panel width and the
   // buffered row band.
@@ -127,17 +137,17 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, uint
     if (twoBit) {
       // Rows are bit-contiguous, not byte-padded. Align after any clipped prefix.
       while (remaining && (source & 3)) {
-        paint(target.buffer, destination, (bitmap[source >> 2] >> (6 - (source & 3) * 2)) & 3, levels, clearBits);
+        paintPixel(destination, (bitmap[source >> 2] >> (6 - (source & 3) * 2)) & 3);
         ++source;
         destination += stepX;
         --remaining;
       }
       while (remaining >= 4) {
         const uint8_t packed = bitmap[source >> 2];
-        paint(target.buffer, destination, packed >> 6, levels, clearBits);
-        paint(target.buffer, destination + stepX, (packed >> 4) & 3, levels, clearBits);
-        paint(target.buffer, destination + 2 * stepX, (packed >> 2) & 3, levels, clearBits);
-        paint(target.buffer, destination + 3 * stepX, packed & 3, levels, clearBits);
+        paintPixel(destination, packed >> 6);
+        paintPixel(destination + stepX, (packed >> 4) & 3);
+        paintPixel(destination + 2 * stepX, (packed >> 2) & 3);
+        paintPixel(destination + 3 * stepX, packed & 3);
         source += 4;
         destination += 4 * stepX;
         remaining -= 4;
@@ -147,11 +157,26 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, uint
     while (remaining--) {
       const uint8_t value = twoBit ? ((bitmap[source >> 2] >> (6 - (source & 3) * 2)) & 3)
                                    : ((bitmap[source >> 3] >> (7 - (source & 7))) & 1);
-      paint(target.buffer, destination, value, levels, clearBits);
+      paintPixel(destination, value);
       ++source;
       destination += stepX;
     }
   }
+}
+
+inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, uint8_t levels, bool clearBits,
+                 const Target& target, Clip clip) {
+  drawImpl<false>(bitmap, width, height, twoBit, levels, 0, clearBits, target, nullptr, clip);
+}
+
+// Gray pair (upstream d22703897, Picco only): paint two planes that share
+// geometry and band -- target.buffer with `levels`, `secondBuffer` with
+// `secondLevels` -- decoding each source pixel once. Byte-identical to two
+// draw() calls (test/glyph_bitmap). Upstream derives the second plane's levels
+// from a fixed table; this fork passes both, as it does for draw().
+inline void drawPair(const uint8_t* bitmap, int width, int height, bool twoBit, uint8_t levels, uint8_t secondLevels,
+                     bool clearBits, const Target& target, uint8_t* secondBuffer, Clip clip) {
+  drawImpl<true>(bitmap, width, height, twoBit, levels, secondLevels, clearBits, target, secondBuffer, clip);
 }
 
 }  // namespace glyphBitmap

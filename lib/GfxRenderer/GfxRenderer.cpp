@@ -687,12 +687,20 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
     const bool bwPass = renderMode == GfxRenderer::BW;
     const uint8_t rawLevels = glyphBitmap::rawLevels(bwPass ? baseInkMask : planeMask);
     const bool clearBits = (!is2Bit || bwPass) ? pixelState : false;
-    if (renderer.drawGlyphBitmap(bitmap, width, height, frame, deviceSpace, is2Bit, rawLevels, clearBits)) {
+    if (renderer.drawGlyphBitmap(bitmap, width, height, frame, deviceSpace, is2Bit, rawLevels, clearBits
+#if GFX_GRAY_PAIR
+                                 ,
+                                 glyphBitmap::rawLevels(aa.msb)
+#endif
+                                     )) {
       return;
     }
   }
 
-  {  // Per-pixel fallback: the loops as they were before the fast path.
+  // Per-pixel fallback: the loops as they were before the fast path. A
+  // parameter, not the local, carries the plane mask so a gray pair can run
+  // the loops once per plane (below).
+  const auto perPixel = [&](const uint8_t passMask) {
     if (is2Bit) {
       int pixelPosition = 0;
       for (int glyphY = 0; glyphY < height; glyphY++) {
@@ -725,7 +733,7 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
             if ((baseInkMask >> bmpVal) & 1) {
               plotGlyphPixel<deviceSpace>(renderer, screenX, screenY, pixelState);
             }
-          } else if ((planeMask >> bmpVal) & 1) {
+          } else if ((passMask >> bmpVal) & 1) {
             // Grayscale pass: flag this pixel in the active plane. Dedicated X3
             // gray LUTs now provide proper 4-level gray on both devices. We
             // have to flag pixels in reverse for the gray buffers, as 0 leave
@@ -760,7 +768,16 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
         }
       }
     }
+  };
+#if GFX_GRAY_PAIR
+  if (renderer.grayPairActive()) {
+    // A gray pair paints each plane with its own mask: split it and run the
+    // loops once per plane, exactly as two separate plane passes would.
+    renderer.forEachGrayPairPlane([&](const bool msbPlane) { perPixel(msbPlane ? aa.msb : aa.lsb); });
+    return;
   }
+#endif
+  perPixel(planeMask);
 }
 
 #if CROSSPOINT_RENDER_SCALE > 1
@@ -832,6 +849,17 @@ void GfxRenderer::drawPixel(const int x, const int y, const bool state) const {
   } else {
     target[byteIndex] |= 1 << bitPosition;  // Set bit
   }
+#if GFX_GRAY_PAIR
+  // Gray pair: a plain pixel is the same in both planes (only glyph levels
+  // differ per plane, and renderCharImpl splits the pair for those).
+  if (_grayPairMsb) {
+    if (state) {
+      _grayPairMsb[byteIndex] &= ~(1 << bitPosition);
+    } else {
+      _grayPairMsb[byteIndex] |= 1 << bitPosition;
+    }
+  }
+#endif
 }
 
 // Equivalence with the per-pixel loops, case by case (each is what drawPixel /
@@ -849,7 +877,12 @@ void GfxRenderer::drawPixel(const int x, const int y, const bool state) const {
 //     nothing, as before.
 bool GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const int height,
                                   const glyphBitmap::Frame& frame, const bool deviceSpace, const bool twoBit,
-                                  const uint8_t rawLevels, const bool clearBits) const {
+                                  const uint8_t rawLevels, const bool clearBits
+#if GFX_GRAY_PAIR
+                                  ,
+                                  const uint8_t pairLevels
+#endif
+) const {
 #ifdef GFX_GLYPH_FASTPATH_TOGGLE
   if (!glyphFastPathEnabled) return false;
 #endif
@@ -882,12 +915,24 @@ bool GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
   const int y1 = std::max(physical.y, farY);
   if (x0 < 0 || y0 < 0 || x1 >= panelWidth || y1 >= panelHeight) return false;
 
+#if GFX_GRAY_PAIR
+  const bool pair = _grayPairMsb != nullptr;
+  if (twoBit && rawLevels == 0 && (!pair || pairLevels == 0)) return true;  // no plane paints a level
+#else
   if (twoBit && rawLevels == 0) return true;  // this pass paints no level of a 2-bit glyph
+#endif
 
 #ifdef GFX_GLYPH_FASTPATH_TOGGLE
   glyphFastPathGlyphs++;
 #endif
   markDirtyRect(x0, y0, x1, y1);
+#if GFX_GRAY_PAIR
+  if (pair) {
+    glyphBitmap::drawPair(bitmap, width, height, twoBit, rawLevels, pairLevels, clearBits, target, _grayPairMsb,
+                          glyphBitmap::Clip{0, 0, width, height});
+    return true;
+  }
+#endif
   glyphBitmap::draw(bitmap, width, height, twoBit, rawLevels, clearBits, target,
                     glyphBitmap::Clip{0, 0, width, height});
   return true;
@@ -1461,6 +1506,13 @@ void GfxRenderer::fillRectDither(const int x, const int y, const int width, cons
 
 template <Color C>
 void GfxRenderer::fillRectImpl(const int x, const int y, const int width, const int height) const {
+#if GFX_GRAY_PAIR
+  if (_grayPairMsb) {
+    // A fill does not depend on the plane: the same rect into each (upstream's shape).
+    forEachGrayPairPlane([&](bool) { fillRectImpl<C>(x, y, width, height); });
+    return;
+  }
+#endif
   if constexpr (C == Color::Clear) return;
   if (width <= 0 || height <= 0) return;
   if (fontCacheManager_ && fontCacheManager_->isScanning()) return;
@@ -2485,6 +2537,9 @@ void GfxRenderer::clearScreen(const uint8_t color) const {
   if (_stripActive) {
     // Clear only the active band's scratch, not the shared framebuffer.
     memset(_stripBuf, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
+#if GFX_GRAY_PAIR
+    if (_grayPairMsb) memset(_grayPairMsb, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
+#endif
     return;
   }
   display.clearScreen(color);
@@ -2501,7 +2556,18 @@ void GfxRenderer::beginStripTarget(uint8_t* scratch, int stripY0, int stripRows)
   _stripActive = true;
 }
 
+#if GFX_GRAY_PAIR
+void GfxRenderer::beginGrayPairTarget(uint8_t* lsb, uint8_t* msb, const int rows) const {
+  assert(msb != nullptr && msb != lsb && renderMode == GRAYSCALE_LSB);
+  beginStripTarget(lsb, 0, rows);
+  _grayPairMsb = msb;
+}
+#endif
+
 void GfxRenderer::endStripTarget() const {
+#if GFX_GRAY_PAIR
+  _grayPairMsb = nullptr;
+#endif
   _stripActive = false;
   _stripBuf = nullptr;
   _stripY0 = 0;

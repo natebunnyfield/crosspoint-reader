@@ -196,6 +196,7 @@ recorded here instead.
     a device-build `#error` instead of upstream's `#warning`, output in `.pio/builtin_fonts/<env>`.
     `docs/font-tables-2026-12-04.md`, review `docs/adversarial-review-2026-12-04-font-tables.md`.
   - PSRAM page rendering on the Picco (`d22703897`): TAKE as its own task, with before/after timing on the Picco.
+    Ported 2026-12-04 (see "PSRAM render port"); device timing UNCONFIRMED.
   - Serial tap/key hooks (`1fc308cb6`, `3393b179f`): SKIP.
   - Picco SDK touchscreen wake (`8bff3d2`) and AW32001 charger (`74a36ef`): TAKE, one at a time in the SDK step.
     Picked 2026-12-04 (see "SDK step").
@@ -1553,6 +1554,26 @@ Flash +956 B. `pio run -e simulator` SUCCESS. `tools/latency/gate.sh` OK (14 tur
 2 Settings moves) after a fresh `.pio/build-sim` build (run it with zsh; under bash its path lookup
 fails). Host tests: 1086 of 1086 pass (`ctest -j4`); Python: `test/test_font_notices.py` 5 OK,
 `test/test_release_license.py` 4 OK. `build_release_license.py --env default` writes a 778 KB LICENSE.
+
+### PSRAM render port (`d22703897`), 2026-12-04
+
+Owner ruling 2026-12-04: TAKE as its own task. Ported by hand on branch `psram-render` from `f43e26edb`,
+commit subject `... (ported from upstream d22703897)`. Detail, guards, pixel gate, sizes and the
+owner's Picco timing steps: `docs/psram-render-2026-12-04.md`; review:
+`docs/adversarial-review-2026-12-04-psram-render.md`.
+
+- **Taken:** `HalMemory::allocatePsram` (header-only), the SD prewarm read batching through a 16 KiB
+  PSRAM staging buffer, `glyphBitmap::drawPair` (the fork passes both planes' masks), the gray-pair
+  target in `GfxRenderer` (plus a per-plane split of `renderCharImpl`'s per-pixel fallback, which
+  upstream does not need), and the reader's PSRAM plane pair in `renderGrayOverlay`.
+- **Not taken:** clipping-highlight and EEGO A4 parts (no clippings, no EEGO here),
+  `absoluteImageGrayscale` (not in the fork), the benchmark EPUB and clipping Python tests.
+- **Inert on the owner's Picco:** the gray-plane half needs `supportsStripGrayscale()`, which the
+  SSD2677 driver does not report (upstream's SDK `de19f154` reports `stripUploads = false` for it too).
+  Only the SD batching runs on that unit. Making the SSD2677 strip-capable is an SDK change: HELD.
+- **Gates:** C3 `default` flash.text -4 B, RAM 0; `picco` +3,248 B flash, RAM 0; simulator pixel gate
+  0 differing pixels on Home and three reader pages for Now vs port and Now vs port-with-PSRAM-path-forced
+  (negative control 25,236); host suite 1,112 of 1,112.
 
 ### Backlog re-measured 2026-11-27: the campaign stopped after batch 5
 

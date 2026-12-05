@@ -1,5 +1,9 @@
 #pragma once
 
+#if defined(BOARD_HAS_PSRAM) || defined(CROSSPOINT_FORCE_PSRAM_RENDER)
+#include <HalMemory.h>
+#endif
+
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -179,6 +183,13 @@ class SdCardFont {
   uint32_t contentHash() const { return contentHash_; }
 
  private:
+#if defined(BOARD_HAS_PSRAM) || defined(CROSSPOINT_FORCE_PSRAM_RENDER)
+  // Prewarm read staging (upstream d22703897): nearby glyph bitmaps come off the
+  // SD card in one read of up to this many bytes, then are copied out. PSRAM
+  // only; when it cannot be had, prewarm reads glyph by glyph as before.
+  static constexpr size_t BITMAP_READ_BYTES = 16 * 1024;
+  HalMemory::PsramBuffer bitmapReadBuffer_;
+#endif
   // Per-style metadata (parsed from file header/TOC)
   struct CpFontHeader {
     uint32_t intervalCount = 0;
