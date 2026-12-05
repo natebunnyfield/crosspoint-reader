@@ -165,7 +165,7 @@ of the three until the chain ends. Option not taken: push the reviewed first few
 tonight.
 
 **Queue for the next session, in upstream order** (groundwork, then block A): `e558af3` (done on
-`sdk-display-blockA`), `39c98f4`, `c760dc6`, `d967a5f`, `fb90544`, `a697af0`, `ba897dd`, `ab146d7`,
+`sdk-display-blockA`), `39c98f4` (done 2026-12-04 23:47 as SDK `b44561a` on the same branch: one header conflict, the fork's ISR BUSY block kept and the PM include and lock helper added beside it; picco and default build),  `c760dc6`, `d967a5f`, `fb90544`, `a697af0`, `ba897dd`, `ab146d7`,
 `d932b53`, `3a6c0b1`, `11e7ad2`, `8eb982d`, `2e498f3`, `e85297e`, `4b8188e`, `39606d5`, `3080ca2`,
 `70102f0`, `4a69a29`, `a3db714`, `bd766e4`, `d02deed`, `3c6e110`, `adc7310`, `6644bf2`, `5916724`,
 `2cca22f`, `f7e3c0e`, `48f5949`, `1ff1e92`, `2496abe`, `a1e7700`, `08073b3`, `8fddc45`, `ab49da0`,
