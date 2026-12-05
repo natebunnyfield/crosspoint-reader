@@ -25,7 +25,8 @@ it never merges.
 `5c4e609c0`, `0527d0eab`, `a6be7fd06`, `d22703897`, `1fc308cb6`, `3393b179f`, `6e1b657e3`, `ee5e25ea8`); the
 SDK step ran 2026-12-04 (section "2026-12-04 — SDK step": `37138937b` ALREADY, `523122e` `8bff3d2` `74a36ef`
 picked, `a71161f31` heap gate ported, `20c086117` and `a6be7fd06` HELD with options); the display series,
-one commit at a time, is next. New upstream commits after `68d2bc00c` start batch 13.
+one commit at a time, ran 2026-12-04 (section "2026-12-04 — SDK display series": 3 taken, 2 HELD blocks).
+New upstream commits after `68d2bc00c` start batch 13.
 
 **B-002 was closed on 2026-08-19** and its content moved here, which is where it
 should always have been: an unmerged upstream backlog is a standing cost of a
@@ -181,6 +182,10 @@ recorded here instead.
 
 - **SDK display series (`5058eb436` / `6e7caa222`) — RULED TAKE, owner 2026-12-04, one Picco display commit
   at a time** (each its own SDK step with a device check).
+  **Run 2026-12-04** (section "2026-12-04 — SDK display series", detail in
+  `docs/sdk-display-series-2026-12-04.md`): `ea37de4` taken in part, `fcadb76` + `5793627` taken,
+  `b5f9f17` ALREADY, `bde5bc5` SKIP (X4 only); `855d7c9` and the 17 commits built on it **HELD** (block A,
+  needs a design choice), `f84a123` PSRAM framebuffer **HELD** (block B).
 
 - **Japanese CJK font (`f8db833f1`) and Indic shaping (`472021cb7`) — RULED SKIP, owner 2026-12-04**, both,
   with every follow-up commit that only serves them.
@@ -1903,6 +1908,36 @@ failures as at `65c8bd8` (lines 714, 1257, 2615 there).
 acknowledged" log line at boot, and taps after a cold start and after a wake from sleep), the AW32001
 read (needs a Picco that carries one), and the Picco heap gate (a long chapter build should no longer
 stall once internal RAM is short). None was run on a device.
+
+### 2026-12-04 — SDK display series (owner ruling of 2026-12-04)
+
+Firmware branch `sdk-display` from `f43e26edb`; SDK branch `sdk-display` from the fork SDK's `main`
+`f4c385a`. Range: upstream SDK `6a208c0..a8acebf` (fw `5058eb436`) and `77ae8c7..634a3f8`
+(fw `6e7caa222`), filtered to the Picco display path: 24 commits. Full table, method and the HELD
+options: `docs/sdk-display-series-2026-12-04.md`. Review: `docs/adversarial-review-2026-12-04-sdk-display.md`.
+
+| Item | Outcome | SDK | Firmware |
+|------|---------|-----|----------|
+| `ea37de4` DEPG0397 FAST / border parking | TAKEN in part (SE0400 FAST-to-mode-3 held with block A; power-on before the SSD2677 MSB upload left out under "Stay powered", `119f3ed`) | `7385509` | `c1eacec7b` |
+| `fcadb76` hold-release order | TAKEN (no charger-enable block in the fork) | `6599c76` | `dcb20e5fd` |
+| `5793627` ...Picco only | TAKEN, plus a `gpio_set_level` stub for the Picco touch host test | `b82d670`, `39c0d1b` | `296522493` |
+| `b5f9f17` unused LUTs | ALREADY (never in the fork) | | |
+| `bde5bc5` X4 Classic direct AA | SKIP, not the Picco | | |
+| `855d7c9` + 17 more (reader refresh, overlay, SSD2677 redraw/night mode, DEPG custom FAST, Picco gray LUTs, `634a3f8`) | **HELD, block A**: rewrite onto upstream grayscale machinery the fork lacks; upstream's end state powers the SE0400 off on reader pages and redraws, against "Stay powered". Options A1-A4 in the series doc | | |
+| `f84a123` PSRAM framebuffer on the Picco | **HELD, block B**: decide with the concurrent PSRAM page-rendering work | | |
+
+**Sizes** (main image, base `f43e26edb`): picco RAM 72,112 B throughout; flash 4,690,482 -> 4,690,482
+(`ea37de4`) -> 4,690,474 (`fcadb76`) -> 4,690,490 (`5793627`). default RAM 59,716 B throughout;
+flash 4,884,717 -> 4,884,713 -> 4,884,727 -> 4,884,713.
+
+**Build note.** Twice a picco build here died in the framework stage (`objdump` on a missing
+`libespressif__esp_insights.a`, once after a compile error inside `esp_log.h`) while the
+`font-tables` worktree was building default and picco at the same time; `rm -rf .pio/build/picco`
+and a rebuild alone fixed it. Same cause as the "SDK step" build note.
+
+**Device-only, UNCONFIRMED:** the DEPG0397 9-frame FAST and the border parking (only on Picco units
+with a DEPG0397 / SSD1677 panel; the owner's SE0400NQW47 does not run this code), and the Picco
+keep-alive latch no longer dipping on wake. None was run on a device.
 
 ### Standing ruling 2026-09-10 — PDF stays out of scope, autocrop framing considered and rejected
 
