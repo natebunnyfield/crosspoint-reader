@@ -84,3 +84,36 @@ and the 7 pure cases pass (they test a header that did not exist).
 Nothing here was run on a device. On the Picco, check that Sleep Screen's
 popup opens with its title on screen and that stepping past the tenth option
 moves the list; on an X4, that the hints under the popup are no longer covered.
+
+## Gates (2026-12-04)
+
+`pio run -e picco`, `-e default`, `-e simulator`, `-e simulator_picco` all SUCCESS, popup commit and
+again with the heap-gate commit on top (`-e simulator_x3` built for the X3 proof). Firmware images:
+picco 4,277,552 B, default 4,481,152 B (popup) and 4,481,168 B (with the heap commit; the X4 code path
+is unchanged and the 16 B are the moved `__LINE__`s of the edited file). Host: `ctest` 1114/1114 pass
+(1112 before + `OptionPopupWindowTest` + `BuildHeapGateTest`).
+
+## Adversarial review (read-only agent, 2026-12-04)
+
+Covered this commit and the Picco heap-gate fix that follows it on the branch
+(`fix: heap check counts internal RAM only on the Picco`). **No finding survived refutation.** Its one
+candidate (touch rects going stale after `setInfoLines()`) it disproved itself: `setInfoLines()` clears
+`layoutValid`, and `syncWindow()` re-reads the layout before any hit test.
+
+Checked and CLEAN:
+- Drawn rows vs touch rects: `chromeHeight`, `hintBand`, `visibleCount`, first row y and the scroll-bar
+  narrowing are computed from the same inputs in `BaseTheme::drawOptionPopup` and
+  `OptionPopup::getLayout`; row i is drawn and hit-tested at the same y.
+- Short popups: with every row fitting, `scrollBarSpace` is 0 and the list height is the old one, so the
+  dialog is unchanged (and measured pixel-identical, above).
+- Heap gate condition `FREEINK_DEVICE_PICCO && !defined(SIMULATOR)` across picco, default, sticky and
+  simulator_picco; the test checks the caps and the gate's wiring.
+
+Checked by the author after the review (its report did not cover them):
+- `selectedIndex` out of range (-1, >= count): `firstRowFor` clamps to 0..count-visible; nothing indexes
+  `options` by the selection; the thumb's division by `count - visible` runs only when windowed (> 0).
+- A frame drawn between `show()` and the first `handleInput()`: `drawOptionPopup` applies `firstRowFor`
+  itself, so the selection is shown; `syncWindow()` then computes the same value.
+
+Proposal, not done: `sticky` is also an ESP32-S3 with 8 MB PSRAM (`esp32-s3-devkitc1-n16r8`) and keeps
+the default-heap gate; the owner's heap ruling named the Picco only.

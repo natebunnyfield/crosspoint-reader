@@ -26,6 +26,8 @@ it never merges.
 SDK step ran 2026-12-04 (section "2026-12-04 — SDK step": `37138937b` ALREADY, `523122e` `8bff3d2` `74a36ef`
 picked, `a71161f31` heap gate ported, `20c086117` and `a6be7fd06` HELD with options); the display series,
 one commit at a time, ran 2026-12-04 (section "2026-12-04 — SDK display series": 3 taken, 2 HELD blocks).
+Later on 2026-12-04 (section "four more owner rulings"): `20c086117` ported (popup scrolling), `a6be7fd06`
+RULED N/A, the Picco heap gate counts internal RAM only, SSD2677 strip grayscale RULED LEAVE IT.
 New upstream commits after `68d2bc00c` start batch 13.
 
 **B-002 was closed on 2026-08-19** and its content moved here, which is where it
@@ -1872,8 +1874,8 @@ next; firmware branch `sdk-step` from `fce17c064`. Upstream SDK remote `upstream
 |------|---------|-----|----------|
 | `0ca892a` + `a666c92` (fw `37138937b`) Picco panel power-off | **ALREADY**: picked by the 2026-11-05 Picco port as `edd96d8` and `551db00` (source bodies match, except `551db00` drops upstream's `DisplayPmLock`, which the fork has nowhere, and leaves out upstream's `test_picco.cpp`/`pro_stubs` test additions). The fork then ruled "Stay powered" (2026-11-27, SDK `666ec93`, `119f3ed`) and calls `powerOffBetweenFrames` from `HalDisplay::powerOffIdlePanel` after 2 s idle. Nothing to do; re-picking `0ca892a` would undo that ruling. | none | none |
 | `523122e` scrolling option-dialog window | picked, conflict by hand: the fork's `option-dialog.h` predates upstream's content band and fixed-width options, so only the window and scroll bar went in | `b7bdefa` | pointer only |
-| `20c086117` OptionPopup scrolling | **HELD**, see below | | |
-| `e49d6b8` + fw `a6be7fd06` TLS reservation / range | **HELD**, see below | | |
+| `20c086117` OptionPopup scrolling | **HELD**, see below; RULED 2026-12-04 (option B), ported as `93449d637`, see "four more owner rulings" | | |
+| `e49d6b8` + fw `a6be7fd06` TLS reservation / range | **HELD**, see below; RULED N/A 2026-12-04, see "four more owner rulings" | | |
 | `8bff3d2` Picco touchscreen wake | picked, by hand: the fork lacks upstream's GET_SYSINFO multi-touch query (`2264d13`), so only the SET_POWER(ON) handshake; LOG_* via the firmware's `Logging.h`, as FrontlightManager does; upstream's wake tests on the fork's touch suite (fail on the old driver) | `d5c45e4` | pointer |
 | `74a36ef` AW32001 charger | picked, conflict in the fork's Picco `readStatus` (kept its body, read via `activeCharger()`); `test_aw32001` adapted to the fork's `Status` (no `chargeComplete`/`chargerStatus`); fails 20/28 on the old code | `f4c385a` | pointer |
 | `a71161f31` heap gate (hunk only; the OnePage C61 board stays out) | ported (review finding 1: on the Picco the floors now count ~8 MB PSRAM, so the gate practically never closes there; kept as upstream ships it, recorded in `docs/adversarial-review-2026-12-04-sdk-step.md`): `buildTickHeapGate` reads `HalMemory::getDefaultHeap()` (header-only `lib/hal/HalMemory.h`, no new TU, so no iOS source-list regen); simulator gets its own `src/HalMemory.h` over simheap | none | yes |
@@ -1884,7 +1886,7 @@ next; firmware branch `sdk-step` from `fce17c064`. Upstream SDK remote `upstream
 `optionDialog`. So the SDK half is in, unused. Two defensible ways: (A) move the fork's popup onto
 `fui::optionDialog` and port upstream as written (changes the popup's look; touch hit rects then come
 from the interaction table); (B) keep the theme-drawn popup and add a visible window plus scroll
-offset to `drawOptionPopup` and `getLayout` (keeps the look; the SDK pick stays unused). Owner's call.
+offset to `drawOptionPopup` and `getLayout` (keeps the look; the SDK pick stays unused). Owner's call. **Ruled 2026-12-04: B.**
 
 **HELD: TLS reservation (`e49d6b8`, fw `a6be7fd06`).** `e49d6b8` rewrites `SecureClient::reserveFullRecord`,
 which the fork's SDK does not have: it came with `118c672` and `813a3c8` (unruled), and the only caller is
@@ -1893,7 +1895,7 @@ the SDK's `ResumableFetch` (`SecureHttpClient::setReserveFullRecord`), which the
 `CrossPointWebServer::handleFetch`, the plugin fetch the fork skipped (plugins RULED SKIP 2026-11-27).
 Options: (A) pick `118c672`, `813a3c8`, `e49d6b8`, add `a6be7fd06`'s wolfSSL patch and flags, and opt
 `HttpDownloader` into `setReserveFullRecord` (new heap behavior on every TLS download, device-only to
-measure); (B) record it N/A for this fork. Owner's call.
+measure); (B) record it N/A for this fork. Owner's call. **Ruled 2026-12-04: B, N/A.**
 
 **Build note.** Builds in two worktrees at once break each other: the `custom_sdkconfig` core rebuild
 reinstalls the shared `framework-arduinoespressif32` package per env, and the shared
@@ -1945,6 +1947,18 @@ and a rebuild alone fixed it. Same cause as the "SDK step" build note.
 **Device-only, UNCONFIRMED:** the DEPG0397 9-frame FAST and the border parking (only on Picco units
 with a DEPG0397 / SSD1677 panel; the owner's SE0400NQW47 does not run this code), and the Picco
 keep-alive latch no longer dipping on wake. None was run on a device.
+
+### 2026-12-04 — four more owner rulings (popup scrolling, Picco heap gate, TLS range, SSD2677 strips)
+
+Branch `popup-scroll` from `8544c8d5e`. Owner, the same evening: *"make good choices for picco x3 x4"*:
+where a design choice came up it was made for those three boards and recorded with the option not taken.
+
+| Item | Ruling | Outcome |
+|------|--------|---------|
+| `20c086117` OptionPopup scrolling | **"Add scrolling to the fork's popup"** (option B of the HELD paragraph in "SDK step": keep the theme-drawn popup) | PORTED as `93449d637`: a visible window that keeps the selection in view, the list scroll bar beside it, touch rects per shown row, vertical-swipe paging where swipes exist. Short popups pixel-identical (measured). Only Sleep Screen (13 options) overflows on a stock card: 10 rows on X4/X3, 11 on the Picco. Choices, proof and tests: `docs/popup-scroll-2026-12-04.md`. The SDK's `b7bdefa` window stays unused. |
+| Picco heap gate (fw `098c34d8d`, from `a71161f31`) | **Count on-chip (internal) RAM only, not PSRAM**, so background chapter builds pause when internal RAM is low, as on the X4 | FIXED as `a8ec6e4f0`: on the Picco the gate reads `heap_caps_*` with `MALLOC_CAP_INTERNAL \| MALLOC_CAP_8BIT` (`src/util/BuildHeapGate.h`); X4/X3 keep `HalMemory::getDefaultHeap()` (`MALLOC_CAP_DEFAULT`), unchanged; the simulator keeps the modelled heap. Closes review finding 1 of `docs/adversarial-review-2026-12-04-sdk-step.md`. Test `test/build_heap_gate` fails on the PSRAM-counting version. |
+| `a6be7fd06` TLS reservation / download range (SDK `e49d6b8`) | **RULED N/A**: nothing in the fork calls the TLS part (`ResumableFetch` is unused; `HttpDownloader` drives `SecureHttpClient` directly); the range half fixes the plugin fetch the fork dropped | Nothing taken. Revisit if HTTPS downloads go through `ResumableFetch` / `setReserveFullRecord`. |
+| SSD2677 strip grayscale (so the PSRAM render's gray pass could run on the owner's Picco; see the `d22703897` entry: "Making the SSD2677 strip-capable is an SDK change: HELD") | **RULED LEAVE IT** | Nothing changed; on the SE0400/SSD2677 Picco only the SD batching of `d22703897` runs. |
 
 ### Standing ruling 2026-09-10 — PDF stays out of scope, autocrop framing considered and rejected
 
