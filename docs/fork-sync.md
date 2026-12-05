@@ -23,8 +23,9 @@ it never merges.
 `upstream/develop`'s head when re-fetched that day, so the per-commit campaign is current (branches
 `campaign-b8`..`campaign-b12` not yet pushed). Still HELD for the owner: batch 12's nine (`7e1476442`,
 `5c4e609c0`, `0527d0eab`, `a6be7fd06`, `d22703897`, `1fc308cb6`, `3393b179f`, `6e1b657e3`, `ee5e25ea8`); the
-ruled SDK steps (`37138937b` as `0ca892a` + `a666c92`, `20c086117` after `523122e`, the display series one
-commit at a time) wait for their own SDK step. New upstream commits after `68d2bc00c` start batch 13.
+SDK step ran 2026-12-04 (section "2026-12-04 — SDK step": `37138937b` ALREADY, `523122e` `8bff3d2` `74a36ef`
+picked, `a71161f31` heap gate ported, `20c086117` and `a6be7fd06` HELD with options); the display series,
+one commit at a time, is next. New upstream commits after `68d2bc00c` start batch 13.
 
 **B-002 was closed on 2026-08-19** and its content moved here, which is where it
 should always have been: an unmerged upstream backlog is a standing cost of a
@@ -171,8 +172,12 @@ recorded here instead.
 
 - **Picco panel power-off (`37138937b`) — RULED TAKE, owner 2026-12-04, as SDK cherry-picks `0ca892a` +
   `a666c92`.** Done in a separate SDK step, not in a campaign batch (a batch never moves the SDK pointer).
+  **SDK step 2026-12-04: ALREADY** -- both were picked by the 2026-11-05 Picco port as SDK `edd96d8` and
+  `551db00` (in pin `65c8bd8`), and the fork's firmware already calls `powerOffBetweenFrames`
+  (`lib/hal/HalDisplay.cpp` `powerOffIdlePanel`). The earlier "not in the pin" note was wrong. See "SDK step".
 
 - **Scrolling option popups (`20c086117`) — RULED TAKE, owner 2026-12-04, after SDK `523122e` is picked.**
+  SDK `523122e` picked 2026-12-04; the firmware port is **HELD** (design choice, options under "SDK step").
 
 - **SDK display series (`5058eb436` / `6e7caa222`) — RULED TAKE, owner 2026-12-04, one Picco display commit
   at a time** (each its own SDK step with a device check).
@@ -181,12 +186,14 @@ recorded here instead.
   with every follow-up commit that only serves them.
 
 - **Batch 12 held items, ruled by the owner 2026-12-04:**
-  - TLS and download-range fix (`a6be7fd06`): TAKE, with SDK `e49d6b8` in the SDK step.
+  - TLS and download-range fix (`a6be7fd06`): TAKE, with SDK `e49d6b8` in the SDK step. **HELD 2026-12-04**
+    (needs two unruled SDK prerequisites and a fork caller; options under "SDK step").
   - Smaller built-in font tables (`7e1476442`): TAKE as its own task, gated on pixel-identical renders.
   - PSRAM page rendering on the Picco (`d22703897`): TAKE as its own task, with before/after timing on the Picco.
   - Serial tap/key hooks (`1fc308cb6`, `3393b179f`): SKIP.
   - Picco SDK touchscreen wake (`8bff3d2`) and AW32001 charger (`74a36ef`): TAKE, one at a time in the SDK step.
-  - Picco heap check (`a71161f31`): TAKE, with the SDK step.
+    Picked 2026-12-04 (see "SDK step").
+  - Picco heap check (`a71161f31`): TAKE, with the SDK step. Ported 2026-12-04 (see "SDK step").
   - SDK pointer bumps (`6e1b657e3`, `ee5e25ea8`): not taken as bumps; the wanted SDK commits are picked one at a
     time instead.
   - Custom UI font setting (`5c4e609c0`): RULED SKIP, owner 2026-12-04 (System font stays the only
@@ -1817,6 +1824,58 @@ Branch `sdk-display-2026-09-14` on our SDK fork. Verified: `default`,
 `gh_release`, `sticky`, `simulator_x3` build; 751/751 firmware and 90/90
 simulator tests. The panel behaviour itself is **device-only** — no simulator
 shows ghosting or a power sequence.
+
+### 2026-12-04 — SDK step (owner rulings of 2026-12-04)
+
+The ruled SDK picks, one at a time onto the fork SDK's `main` (`65c8bd8`), each built before the
+next; firmware branch `sdk-step` from `fce17c064`. Upstream SDK remote `upstream` =
+`https://github.com/Free-Ink/freeink-sdk.git` (from `git show upstream/develop:.gitmodules`).
+
+| Item | Outcome | SDK | Firmware |
+|------|---------|-----|----------|
+| `0ca892a` + `a666c92` (fw `37138937b`) Picco panel power-off | **ALREADY**: picked by the 2026-11-05 Picco port as `edd96d8` and `551db00` (source bodies match, except `551db00` drops upstream's `DisplayPmLock`, which the fork has nowhere, and leaves out upstream's `test_picco.cpp`/`pro_stubs` test additions). The fork then ruled "Stay powered" (2026-11-27, SDK `666ec93`, `119f3ed`) and calls `powerOffBetweenFrames` from `HalDisplay::powerOffIdlePanel` after 2 s idle. Nothing to do; re-picking `0ca892a` would undo that ruling. | none | none |
+| `523122e` scrolling option-dialog window | picked, conflict by hand: the fork's `option-dialog.h` predates upstream's content band and fixed-width options, so only the window and scroll bar went in | `b7bdefa` | pointer only |
+| `20c086117` OptionPopup scrolling | **HELD**, see below | | |
+| `e49d6b8` + fw `a6be7fd06` TLS reservation / range | **HELD**, see below | | |
+| `8bff3d2` Picco touchscreen wake | picked, by hand: the fork lacks upstream's GET_SYSINFO multi-touch query (`2264d13`), so only the SET_POWER(ON) handshake; LOG_* via the firmware's `Logging.h`, as FrontlightManager does; upstream's wake tests on the fork's touch suite (fail on the old driver) | `d5c45e4` | pointer |
+| `74a36ef` AW32001 charger | picked, conflict in the fork's Picco `readStatus` (kept its body, read via `activeCharger()`); `test_aw32001` adapted to the fork's `Status` (no `chargeComplete`/`chargerStatus`); fails 20/28 on the old code | `f4c385a` | pointer |
+| `a71161f31` heap gate (hunk only; the OnePage C61 board stays out) | ported (review finding 1: on the Picco the floors now count ~8 MB PSRAM, so the gate practically never closes there; kept as upstream ships it, recorded in `docs/adversarial-review-2026-12-04-sdk-step.md`): `buildTickHeapGate` reads `HalMemory::getDefaultHeap()` (header-only `lib/hal/HalMemory.h`, no new TU, so no iOS source-list regen); simulator gets its own `src/HalMemory.h` over simheap | none | yes |
+
+**HELD: `20c086117` OptionPopup scrolling.** Upstream's port edits an OptionPopup built on
+`fui::optionDialog`; the fork's `src/components/OptionPopup.h` draws through
+`BaseTheme::drawOptionPopup` and caches its own hit layout, and nothing in the fork calls
+`optionDialog`. So the SDK half is in, unused. Two defensible ways: (A) move the fork's popup onto
+`fui::optionDialog` and port upstream as written (changes the popup's look; touch hit rects then come
+from the interaction table); (B) keep the theme-drawn popup and add a visible window plus scroll
+offset to `drawOptionPopup` and `getLayout` (keeps the look; the SDK pick stays unused). Owner's call.
+
+**HELD: TLS reservation (`e49d6b8`, fw `a6be7fd06`).** `e49d6b8` rewrites `SecureClient::reserveFullRecord`,
+which the fork's SDK does not have: it came with `118c672` and `813a3c8` (unruled), and the only caller is
+the SDK's `ResumableFetch` (`SecureHttpClient::setReserveFullRecord`), which the fork does not use
+(`src/network/HttpDownloader.cpp` drives `SecureHttpClient` directly). The firmware's range half edits
+`CrossPointWebServer::handleFetch`, the plugin fetch the fork skipped (plugins RULED SKIP 2026-11-27).
+Options: (A) pick `118c672`, `813a3c8`, `e49d6b8`, add `a6be7fd06`'s wolfSSL patch and flags, and opt
+`HttpDownloader` into `setReserveFullRecord` (new heap behavior on every TLS download, device-only to
+measure); (B) record it N/A for this fork. Owner's call.
+
+**Build note.** Builds in two worktrees at once break each other: the `custom_sdkconfig` core rebuild
+reinstalls the shared `framework-arduinoespressif32` package per env, and the shared
+`~/.platformio/build_cache` sconsign is written by both. One picco and one default run here failed that
+way (missing `Arduino.h`/`Network.h`, a sconsign rename error) while another worktree built; both passed
+when rerun alone. Wait for `pgrep -f "pio run -e"` to be empty first.
+
+**Sizes** (main image; baseline `fce17c064` -> `098c34d8d`): picco RAM 72,104 -> 72,112 B, flash
+5,093,742 -> 5,095,134 B (+1,392: touch wake +1,172, AW32001 +120, heap gate +100); default RAM 59,708 ->
+59,716 B, flash 5,287,251 -> 5,289,533 B (+2,282). One default run in the middle read 59,948 / 5,280,859
+right after the shared framework was reinstalled by another worktree's build; the runs before and after
+agree with each other, so that one is not used. Host tests: `ctest` 1086/1086 run pass; SDK suites:
+touch (new wake cases), battery 4554/28/54178 checks 0 failures, FreeInkUI 2676 checks with the same 3
+failures as at `65c8bd8` (lines 714, 1257, 2615 there).
+
+**Device-only, UNCONFIRMED:** the touch wake handshake (watch for the "Picco touch power-on
+acknowledged" log line at boot, and taps after a cold start and after a wake from sleep), the AW32001
+read (needs a Picco that carries one), and the Picco heap gate (a long chapter build should no longer
+stall once internal RAM is short). None was run on a device.
 
 ### Standing ruling 2026-09-10 — PDF stays out of scope, autocrop framing considered and rejected
 
