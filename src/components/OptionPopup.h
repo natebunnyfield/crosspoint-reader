@@ -8,8 +8,10 @@
 
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "components/OptionPopupWindow.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/ButtonNavigator.h"
 
 class OptionPopup {
  public:
@@ -25,6 +27,7 @@ class OptionPopup {
     infoLines.clear();
     layoutValid = false;
     drainingClosePress = false;
+    firstVisible = 0;
     active = true;
   }
 
@@ -40,6 +43,7 @@ class OptionPopup {
     infoLines.clear();
     layoutValid = false;
     drainingClosePress = false;
+    firstVisible = 0;
     active = true;
   }
 
@@ -59,6 +63,7 @@ class OptionPopup {
     infoLines.clear();
     layoutValid = false;
     drainingClosePress = false;
+    firstVisible = 0;
     active = true;
   }
 
@@ -84,6 +89,7 @@ class OptionPopup {
     }
 
     const int count = static_cast<int>(ownedStrings.size());
+    syncWindow(input.getRenderer());
     // Modal: on the Picco every tap is this popup's (an option picks it, a tap
     // outside the dialog dismisses it), never Right (owner 2026-11-25:
     // "modal dialogs need to be touch screen too").
@@ -94,8 +100,9 @@ class OptionPopup {
       const auto& hitLayout = getLayout(input.getRenderer());
       for (int i = 0; i < static_cast<int>(hitLayout.options.size()); i++) {
         if (contains(hitLayout.options[i], tx, ty)) {
-          if (selectedIndex != i) {
-            selectedIndex = i;
+          // Slot i of the shown window is option firstVisible + i.
+          if (selectedIndex != firstVisible + i) {
+            selectedIndex = firstVisible + i;
             requestUpdate();
           }
           break;
@@ -107,7 +114,7 @@ class OptionPopup {
       const auto& hitLayout = getLayout(input.getRenderer());
       for (int i = 0; i < static_cast<int>(hitLayout.options.size()); i++) {
         if (contains(hitLayout.options[i], tx, ty)) {
-          selectedIndex = i;
+          selectedIndex = firstVisible + i;
           active = false;
           if (onSelectCallback) onSelectCallback(selectedIndex);
           requestUpdate();
@@ -121,12 +128,32 @@ class OptionPopup {
       return true;
     }
 
+    // A popup too long for the screen pages on a vertical swipe, as the lists
+    // do (UiListActivity): the selection moves a window's worth and the window
+    // follows it. The Picco reports no swipes; its swipes left and right step
+    // the selection as Right and Left do. A popup that fits ignores swipes, as
+    // before.
+    const int shown = getLayout(input.getRenderer()).visibleCount;
+    if (shown < count) {
+      const auto swipe = input.wasSwipe();
+      if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+        selectedIndex = swipe == MappedInputManager::SwipeDir::Up
+                            ? ButtonNavigator::nextPageIndex(selectedIndex, count, shown)
+                            : ButtonNavigator::previousPageIndex(selectedIndex, count, shown);
+        syncWindow(input.getRenderer());
+        requestUpdate();
+        return true;
+      }
+    }
+
     if (input.wasPressed(MappedInputManager::Button::NavPrevious)) {
       selectedIndex = (selectedIndex - 1 + count) % count;
+      syncWindow(input.getRenderer());
       requestUpdate();
       return true;
     } else if (input.wasPressed(MappedInputManager::Button::NavNext)) {
       selectedIndex = (selectedIndex + 1) % count;
+      syncWindow(input.getRenderer());
       requestUpdate();
       return true;
     } else if (input.wasPressed(MappedInputManager::Button::Confirm)) {
@@ -153,7 +180,8 @@ class OptionPopup {
 
   void render(const GfxRenderer& renderer) const {
     if (!active) return;
-    GUI.drawOptionPopup(renderer, title.c_str(), ownedStrings, selectedIndex, infoLines.empty() ? nullptr : &infoLines);
+    GUI.drawOptionPopup(renderer, title.c_str(), ownedStrings, selectedIndex, infoLines.empty() ? nullptr : &infoLines,
+                        firstVisible);
   }
 
   bool isActive() const { return active; }
@@ -161,8 +189,18 @@ class OptionPopup {
  private:
   struct Layout {
     Rect dialog{0, 0, 0, 0};
+    // One rect per SHOWN row, top to bottom; slot i is option firstVisible + i.
     std::vector<Rect> options;
+    int visibleCount = 0;
   };
+
+  // Moves the window the least that keeps the selection in view. Runs on the
+  // input side only; drawOptionPopup applies the same rule to what it is given,
+  // so a frame drawn before this runs still shows the selection.
+  void syncWindow(const GfxRenderer& renderer) {
+    const int count = static_cast<int>(ownedStrings.size());
+    firstVisible = optionpopup::firstRowFor(selectedIndex, firstVisible, getLayout(renderer).visibleCount, count);
+  }
 
   // Text measurement is expensive and wasScreenTouchDown() is level-triggered, so the
   // layout is computed once per show() and cached rather than rebuilt every loop().
@@ -201,7 +239,14 @@ class OptionPopup {
     }
 
     const int optionCount = static_cast<int>(ownedStrings.size());
-    const int listHeight = rowHeight * optionCount + itemSpacing * (optionCount - 1);
+    // The window drawOptionPopup draws: same inputs, same header.
+    const int chromeHeight = titleLineHeight + infoHeight + metrics.optionPopupTitleGap + innerPadding * 2;
+    const int hintBand = pageHeight - UITheme::getInstance().getScreenSafeArea(renderer, true).height;
+    const int visibleCount = optionpopup::visibleRows(
+        optionpopup::maxListSpace(pageHeight, hintBand, metrics.optionPopupDialogSideMargin, chromeHeight), rowHeight,
+        itemSpacing, optionCount);
+    const int scrollBarSpace = visibleCount < optionCount ? metrics.scrollBarWidth + metrics.scrollBarRightOffset : 0;
+    const int listHeight = rowHeight * visibleCount + itemSpacing * (visibleCount - 1);
     const int dialogW = std::min((maxTextWidth + innerPadding * 2 + selectionHPadding * 2) * 12 / 10,
                                  pageWidth - metrics.optionPopupDialogSideMargin * 2);
     const int contentHeight = titleLineHeight + infoHeight + metrics.optionPopupTitleGap + listHeight;
@@ -209,13 +254,14 @@ class OptionPopup {
     const int dialogX = (pageWidth - dialogW) / 2;
     const int dialogY = (pageHeight - dialogH) / 2;
     const int itemRectX = dialogX + innerPadding;
-    const int itemRectW = dialogW - innerPadding * 2;
+    const int itemRectW = dialogW - innerPadding * 2 - scrollBarSpace;
     const int firstItemY = dialogY + innerPadding + titleLineHeight + infoHeight + metrics.optionPopupTitleGap;
 
     layout.dialog = Rect{dialogX, dialogY, dialogW, dialogH};
+    layout.visibleCount = visibleCount;
     layout.options.clear();
-    layout.options.reserve(optionCount);
-    for (int i = 0; i < optionCount; i++) {
+    layout.options.reserve(visibleCount);
+    for (int i = 0; i < visibleCount; i++) {
       layout.options.push_back(Rect{itemRectX, firstItemY + i * (rowHeight + itemSpacing), itemRectW, rowHeight});
     }
     layoutValid = true;
@@ -243,6 +289,8 @@ class OptionPopup {
   std::vector<std::string> ownedStrings;
   std::vector<std::string> infoLines;
   int selectedIndex = 0;
+  // First shown option of a popup too long for the screen (0 when all fit).
+  int firstVisible = 0;
   std::function<void(int)> onSelectCallback;
   mutable Layout layout;
   mutable bool layoutValid = false;

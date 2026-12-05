@@ -14,6 +14,7 @@
 #include "I18n.h"
 #include "RecentBooksStore.h"
 #include "components/HeaderBackTapTarget.h"
+#include "components/OptionPopupWindow.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -1119,7 +1120,7 @@ void BaseTheme::drawTextField(const GfxRenderer& renderer, Rect rect, const int 
 }
 
 void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, const std::vector<std::string>& options,
-                                int selectedIndex, const std::vector<std::string>* infoLines) const {
+                                int selectedIndex, const std::vector<std::string>* infoLines, int firstVisible) const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
@@ -1152,7 +1153,17 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
   }
 
   const int optionCount = static_cast<int>(options.size());
-  const int listHeight = rowHeight * optionCount + itemSpacing * (optionCount - 1);
+  // Long lists show a window of rows that keeps the selection in view, with the
+  // list scroll bar beside them (upstream 20c086117). OptionPopup::getLayout
+  // takes the same window, so its touch rects match these rows.
+  const int chromeHeight = titleLineHeight + infoHeight + metrics.optionPopupTitleGap + innerPadding * 2;
+  const int hintBand = pageHeight - UITheme::getInstance().getScreenSafeArea(renderer, true).height;
+  const int visibleCount = optionpopup::visibleRows(
+      optionpopup::maxListSpace(pageHeight, hintBand, metrics.optionPopupDialogSideMargin, chromeHeight), rowHeight,
+      itemSpacing, optionCount);
+  const int firstShown = optionpopup::firstRowFor(selectedIndex, firstVisible, visibleCount, optionCount);
+  const bool windowed = visibleCount < optionCount;
+  const int listHeight = rowHeight * visibleCount + itemSpacing * (visibleCount - 1);
   const int dialogW = std::min((maxTextWidth + innerPadding * 2 + selectionHPadding * 2) * 12 / 10,
                                pageWidth - metrics.optionPopupDialogSideMargin * 2);
   const int contentHeight = titleLineHeight + infoHeight + metrics.optionPopupTitleGap + listHeight;
@@ -1200,12 +1211,25 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
   y += metrics.optionPopupTitleGap;
 
   const int itemRectX = dialogX + innerPadding;
-  const int itemRectW = dialogW - innerPadding * 2;
+  // Windowed: the rows give up the list scroll bar's width, as drawList's do.
+  const int scrollBarSpace = windowed ? metrics.scrollBarWidth + metrics.scrollBarRightOffset : 0;
+  const int itemRectW = dialogW - innerPadding * 2 - scrollBarSpace;
   const int selectionRadius = metrics.optionPopupSelectionRadius;
 
+  if (windowed) {
+    // The list scroll bar (LyraTheme::drawList's): a hairline track and a solid
+    // thumb sized to the shown share, placed by the first shown row.
+    const int scrollBarX = dialogX + dialogW - innerPadding - metrics.scrollBarRightOffset;
+    const int thumbH = std::max(1, listHeight * visibleCount / optionCount);
+    const int thumbY = y + (listHeight - thumbH) * firstShown / (optionCount - visibleCount);
+    renderer.drawLine(scrollBarX, y, scrollBarX, y + listHeight, true);
+    renderer.fillRect(scrollBarX - metrics.scrollBarWidth, thumbY, metrics.scrollBarWidth, thumbH, true);
+    LOG_DBG("POPUP", "%d of %d options shown from %d", visibleCount, optionCount, firstShown);
+  }
+
   const int maxOptionWidth = itemRectW - selectionHPadding * 2;
-  for (int i = 0; i < optionCount; i++) {
-    const int itemY = y + i * (rowHeight + itemSpacing);
+  for (int i = firstShown; i < firstShown + visibleCount; i++) {
+    const int itemY = y + (i - firstShown) * (rowHeight + itemSpacing);
     const bool selected = (i == selectedIndex);
     const std::string safeLabel = renderer.truncatedText(optionFontId, options[i].c_str(), maxOptionWidth, optionStyle);
     const char* labelText = safeLabel.c_str();

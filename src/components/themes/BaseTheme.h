@@ -323,7 +323,8 @@ class BaseTheme {
   // infoLines: optional non-selectable small-font lines under the title
   // (file size/dates in Manage Files). nullptr/empty = no info block.
   virtual void drawOptionPopup(const GfxRenderer& renderer, const char* title, const std::vector<std::string>& options,
-                               int selectedIndex, const std::vector<std::string>* infoLines = nullptr) const;
+                               int selectedIndex, const std::vector<std::string>* infoLines = nullptr,
+                               int firstVisible = 0) const;
   virtual void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const;
   void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label) const;
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
