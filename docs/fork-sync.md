@@ -186,6 +186,11 @@ recorded here instead.
   `docs/sdk-display-series-2026-12-04.md`): `ea37de4` taken in part, `fcadb76` + `5793627` taken,
   `b5f9f17` ALREADY, `bde5bc5` SKIP (X4 only); `855d7c9` and the 17 commits built on it **HELD** (block A,
   needs a design choice), `f84a123` PSRAM framebuffer **HELD** (block B).
+  **Owner rulings later 2026-12-04:** block A **TAKE** one commit at a time, including the X4 grayscale
+  groundwork, keeping "Stay powered" (no reader-page power-off, no SSD2677 power-on before the gray
+  upload); block B **TAKE**; and *"make good choices for picco x3 x4"*: where a pick has two defensible
+  designs, choose the one best for the Picco, X3 and X4 and record it, instead of holding it. Block B
+  taken; block A stopped after its first pick (about 66 picks measured; see the section).
 
 - **Japanese CJK font (`f8db833f1`) and Indic shaping (`472021cb7`) — RULED SKIP, owner 2026-12-04**, both,
   with every follow-up commit that only serves them.
@@ -1924,7 +1929,9 @@ options: `docs/sdk-display-series-2026-12-04.md`. Review: `docs/adversarial-revi
 | `b5f9f17` unused LUTs | ALREADY (never in the fork) | | |
 | `bde5bc5` X4 Classic direct AA | SKIP, not the Picco | | |
 | `855d7c9` + 17 more (reader refresh, overlay, SSD2677 redraw/night mode, DEPG custom FAST, Picco gray LUTs, `634a3f8`) | **HELD, block A**: rewrite onto upstream grayscale machinery the fork lacks; upstream's end state powers the SE0400 off on reader pages and redraws, against "Stay powered". Options A1-A4 in the series doc | | |
-| `f84a123` PSRAM framebuffer on the Picco | **HELD, block B**: decide with the concurrent PSRAM page-rendering work | | |
+| `f84a123` PSRAM framebuffer on the Picco | **TAKEN** (ruled TAKE as block B): clean pick; agrees with the heap gate and the PSRAM render port (both read/allocate by heap caps, neither assumes where the framebuffer lives) | `3c87fbc` | `e4804b699` |
+| block A, run | **STOPPED after `e558af3`** (SDK `3452e24`, unpushed branch `sdk-display-blockA`): measured ~48 groundwork picks plus block A's 18, each hand-resolved against the fork's own facade/bus code; a part-done bus/facade refactor on the X4/X3 display path for no visible gain was the worse choice (CHOICE under "make good choices"); queue in the series doc | | |
+| `ea37de4`'s SE0400 FAST -> mode 3 | **CHOICE, not taken**: keep FAST on mode 2; upstream walked it back the next commit | | |
 
 **Sizes** (main image, base `f43e26edb`): picco RAM 72,112 B throughout; flash 4,690,482 -> 4,690,482
 (`ea37de4`) -> 4,690,474 (`fcadb76`) -> 4,690,490 (`5793627`). default RAM 59,716 B throughout;
