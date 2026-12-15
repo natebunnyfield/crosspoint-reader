@@ -2238,16 +2238,15 @@ families:
   # while almost none of its outlines do.
   - name: Albo
     description: "Albo, in-house humanist wedge serif drawn for CrossPoint longform reading (Latin, Greek, symbols)"
-    # `reading` and nothing added, because the face was drawn to it: 484 of
-    # its 485 cmapped codepoints fall inside these intervals. THE ONE THAT
-    # DOES NOT is U+2122 ™, which sits in Letterlike Symbols and is therefore
-    # DROPPED from the build entirely (a codepoint outside every interval is
-    # not built and not fallen back). Edgar is the precedent for wanting it —
-    # it carries `reading,(0x2100-0x214F)` for exactly ™ ℗ ℠ — and adding that
-    # range here would pull ~80 Noto glyphs in for the one character Albo
-    # draws. Left as `reading` until someone rules otherwise; 24 of the 25
-    # `reading` families in this file have the same gap.
-    intervals: reading
+    # `reading` plus ONE codepoint, U+2122 ™. The face was drawn to
+    # `reading`, and ™ is the one cmapped codepoint outside it (it sits in
+    # Letterlike Symbols); a codepoint outside every interval is not built and
+    # not fallen back, so until 2026-12-15 every ™ in a book (Project
+    # Gutenberg's license page carries 17) drew as U+FFFD. The
+    # single-codepoint range builds Albo's own ™ and nothing else:
+    # Edgar's `(0x2100-0x214F)` would pull ~80 fallback glyphs in for it.
+    # 24 of the 25 `reading` families in this file keep the gap.
+    intervals: reading,(0x2122-0x2122)
     # SIZES: the tier's canonical ramp, which is also Edgar's exactly, and it
     # was picked on the x-height anchor rather than copied.
     #
@@ -2341,7 +2340,9 @@ families:
     # codepoints Albo draws were served by a fallback face. The remaining
     # 2,208 come from the chain (TeX Gyre Schola, Noto Sans, Noto Sans Math,
     # Noto Sans Symbols 2). Its own tables came through too: 5 ligature pairs
-    # and a 252-cell kern matrix per style.
+    # and a 252-cell kern matrix per style. 2026-12-15, with U+2122 added:
+    # 2,677 codepoints in 62 intervals at Albo_12 (+294 bytes), measured off
+    # a converter build.
     styles:
       regular:    {path: "local_fonts/Albo/Albo-Regular.ttf"}
       italic:     {path: "local_fonts/Albo/Albo-Italic.ttf"}
