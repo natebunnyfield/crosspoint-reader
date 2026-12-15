@@ -2793,6 +2793,15 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
         i += 2;    // Skip the next two bytes
         continue;  // Move to the next iteration
       }
+      // Variation selectors U+FE00..U+FE0F = 0xEF 0xB8 0x80..0x8F. Footnote back-links are commonly written
+      // U+21A9 U+FE0E ("text presentation"); no reader face carries the selector (the SD recipes' interval
+      // presets stop short of FE00), so it drew as the U+FFFD diamond after the arrow. A selector only picks a
+      // presentation of the character before it: drop it and that character draws as the font has it.
+      if ((i + 2 < len) && (static_cast<unsigned char>(s[i + 1]) == 0xB8) &&
+          (static_cast<unsigned char>(s[i + 2]) >= 0x80) && (static_cast<unsigned char>(s[i + 2]) <= 0x8F)) {
+        i += 2;
+        continue;
+      }
     }
 
     // If we're about to run out of space, then cut the word off and start a new one.

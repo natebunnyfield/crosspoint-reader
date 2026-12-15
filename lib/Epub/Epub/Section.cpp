@@ -368,7 +368,9 @@ namespace {
 //      images and table rules start below the previous line's ink. Binary layout unchanged.
 // v92: batch 12 review. The rule/image guard after text measured the previous line's ink without
 // the cap-ink trim, so a rule or image after a tight line now starts below the descenders.
-constexpr uint8_t SECTION_FILE_VERSION = 92;
+// v93: the chapter parser drops variation selectors U+FE00..U+FE0F (a footnote back-link "U+21A9 U+FE0E" drew
+//      a missing-glyph diamond after the arrow); cached words still carry them. Binary layout unchanged.
+constexpr uint8_t SECTION_FILE_VERSION = 93;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
